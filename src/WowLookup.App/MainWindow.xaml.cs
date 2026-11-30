@@ -130,7 +130,8 @@ public partial class MainWindow : Window
 
     /// <summary>How big pins are drawn: the inverse of the map's zoom, so they stay the same size on screen.</summary>
     public static readonly DependencyProperty PinScaleProperty =
-        DependencyProperty.Register(nameof(PinScale), typeof(double), typeof(MainWindow), new PropertyMetadata(1.0));
+        DependencyProperty.Register(nameof(PinScale), typeof(double), typeof(MainWindow),
+            new PropertyMetadata(1.0, (d, e) => ((MainWindow)d)._viewModel?.Map.SetPinScale((double)e.NewValue)));
 
     public double PinScale
     {

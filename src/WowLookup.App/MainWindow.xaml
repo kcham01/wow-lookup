@@ -299,6 +299,9 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="Name" Text="{Binding Text}" FontSize="14.5" TextWrapping="Wrap" />
+                                <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                    <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                </Border>
                                 <Border x:Name="Here" Style="{StaticResource Badge}" Background="{StaticResource AccentSoftBrush}" Visibility="Collapsed">
                                     <TextBlock Text="You are here" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                                 </Border>
@@ -563,13 +566,8 @@
                 <RowDefinition Height="68" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
             <!-- ============================================================ the header -->
-            <Border Grid.ColumnSpan="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                 <Grid Margin="24,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -955,9 +953,12 @@
             </ScrollViewer>
 
             <!-- ============================================================ the map, beside whatever is open -->
-            <Border x:Name="MapPanel" Grid.Row="1" Grid.Column="1" DataContext="{Binding Map}"
+            <Border x:Name="MapPanel" Grid.Row="1" HorizontalAlignment="Right" DataContext="{Binding Map}"
                     Visibility="{Binding IsOpen, Converter={StaticResource ShowWhenTrue}}"
-                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource StrongBorderBrush}" BorderThickness="1,0,0,0">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.55" Color="Black" />
+                </Border.Effect>
                 <DockPanel Margin="18,16,18,16">
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                         <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -1026,8 +1027,7 @@
                                             <DataTemplate DataType="{x:Type vm:MapPin}">
                                                 <Grid Width="20" Height="20" ToolTip="{Binding ToolTip}" RenderTransformOrigin="0.5,0.5">
                                                     <Grid.RenderTransform>
-                                                        <ScaleTransform ScaleX="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        ScaleY="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                        <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
                                                     </Grid.RenderTransform>
                                                     <Ellipse x:Name="Dot" Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="2" />
                                                     <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF0A0B0E"

@@ -155,8 +155,18 @@ public sealed class MapPanelViewModel : ObservableObject
         Pins.Clear();
     }
 
+    /// <summary>Pins keep their size on screen whatever the zoom: they're drawn at 1 / zoom.</summary>
+    public void SetPinScale(double scale)
+    {
+        _pinScale = scale;
+        foreach (var pin in Pins) pin.Scale = scale;
+    }
+
+    private double _pinScale = 1;
+
     private void PlacePins()
     {
+        foreach (var pin in Pins) pin.Scale = _pinScale;
         foreach (var pin in Pins) pin.Place(ImageWidth, ImageHeight);
     }
 
@@ -168,7 +178,13 @@ public sealed class MapPin : ObservableObject
     /// <summary>A pin's size in picture pixels.</summary>
     public const double Size = 20;
 
-    private double _left, _top;
+    private double _left, _top, _scale = 1;
+
+    public double Scale
+    {
+        get => _scale;
+        set => SetProperty(ref _scale, value);
+    }
 
     public MapPin(int number, double x, double y, string label, string detail, bool selected)
     {

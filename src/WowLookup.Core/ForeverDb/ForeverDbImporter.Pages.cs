@@ -70,7 +70,6 @@ public static partial class ForeverDbImporter
         public PageRow SpotRow(SpotOf s) => new()
         {
             Text = X.ZoneName(s.Spot.Map) ?? $"Map {s.Spot.Map}",
-            Detail = string.Create(CultureInfo.InvariantCulture, $"{s.Spot.X:0.0}, {s.Spot.Y:0.0}"),
             Tag = s.Source,
             Spot = new PageSpot(s.Spot.Map, s.Spot.X, s.Spot.Y),
             Link = ZoneByName.TryGetValue(X.ZoneName(s.Spot.Map) ?? string.Empty, out var zone) ? new PageLink(EntityKind.Zone, zone) : null,
@@ -1084,7 +1083,18 @@ public static partial class ForeverDbImporter
         foreach (var (id, (depth, relation)) in after.OrderBy(a => a.Value.Depth).ThenBy(a => c.X.Quests[a.Key].Level))
             chain.Rows.Add(c.Row(EntityKind.Quest, id, c.QuestLine(id), AfterRelation(relation, depth), indent: Math.Min(depth - 1, 3)));
 
-        for (var i = 0; i < chain.Rows.Count; i++) chain.Rows[i].Number = i + 1;
+        for (var i = 0; i < chain.Rows.Count; i++)
+        {
+            var row = chain.Rows[i];
+            row.Number = i + 1;
+            // "New" as a badge; the side is the same for the whole chain, so it's left out.
+            if (row.Link is { } link && c.X.Quests.TryGetValue(link.Id, out var data))
+            {
+                if (data.IsNew) row.Badge = "New";
+                row.Detail = string.Join(" · ", new[] { data.Level > 0 ? $"Level {data.Level}" : null, data.ZoneName, ForeverDbIndex.ClassNames(data.Classes) }
+                    .Where(p => !string.IsNullOrEmpty(p)));
+            }
+        }
         chain.Aside = $"Part {chain.Rows.FindIndex(row => row.Highlight) + 1} of {chain.Rows.Count}";
         if (chain.Rows.Count > 1) yield return chain;
 
@@ -1127,7 +1137,7 @@ public static partial class ForeverDbImporter
             "needs all of these" => $"needs {above} and others",
             "either one" => $"needs {above} or another",
             "optional lead-in" => $"{above} leads to it",
-            "confirmed in Forever" => $"after {above}, confirmed in Forever",
+            "confirmed in Forever" => "confirmed in Forever",
             "while the first is in your log" => $"while {above} is in your log",
             _ => relation,
         };
