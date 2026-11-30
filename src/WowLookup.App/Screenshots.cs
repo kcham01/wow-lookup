@@ -96,6 +96,13 @@ internal static class Screenshots
         var steps = page.MainSections.Where(s => s.Kind == SectionKind.Steps).SelectMany(s => s.Rows).Where(r => r.HasSpot).ToList();
         _ = steps.Select(r => r.MiniMap).ToList();   // start loading
         await WaitFor(() => (page.HeroMap?.HasImage ?? true) && steps.All(r => r.HasMiniMap), 20);
+
+        // Icons of the rows on screen (the first sections, and the chosen boss's loot).
+        var rows = page.MainSections.Concat(page.SideSections)
+            .SelectMany(s => s.VisibleRows.Concat(s.SelectedTab?.Sections.SelectMany(t => t.VisibleRows) ?? Enumerable.Empty<RowVm>()))
+            .Where(r => r.HasIcon).Take(60).ToList();
+        _ = rows.Select(r => r.IconImage).ToList();
+        await WaitFor(() => (!page.ShowIcon || page.HasIconImage) && rows.All(r => r.HasIconImage), 20);
         await Settle();
     }
 

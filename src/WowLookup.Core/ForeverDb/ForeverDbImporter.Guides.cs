@@ -49,6 +49,8 @@ public static partial class ForeverDbImporter
         var page = NewPage(r);
         var (_, token, name) = ClassList().First(cl => cl.Id == r.Id);
         var bit = 1 << (r.Id - 1);
+        page.Icon = ClassIcon(token);
+        page.ShowIcon = true;
         page.Tags.Add(new PageTag { Text = "Class", Tone = Tone.Accent });
 
         var spells = x.ClassSpells.Where(s => s.Value.Classes.Contains(name)).OrderBy(s => s.Value.Level).ThenBy(s => s.Value.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -125,6 +127,8 @@ public static partial class ForeverDbImporter
         var x = c.X;
         var page = NewPage(r);
         var (_, name, kind) = ProfessionList.First(p => p.Id == r.Id);
+        page.Icon = ProfessionIcon(name);
+        page.ShowIcon = page.Icon is not null;
         page.Tags.Add(new PageTag { Text = $"{kind} profession", Tone = Tone.Accent });
 
         var recipes = x.Recipes.Values.Where(rc => rc.Profession == name).OrderBy(rc => rc.Skill).ThenBy(rc => rc.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -153,6 +157,7 @@ public static partial class ForeverDbImporter
                 {
                     row.Tone = ItemTone(x, rc.Makes);
                     row.Sub = ItemKindText(x, rc.Makes);
+                    row.Icon = ItemIcon(rc.Makes) ?? row.Icon;
                 }
                 if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
                 if (rc.IsNew) row.Badge = "New";

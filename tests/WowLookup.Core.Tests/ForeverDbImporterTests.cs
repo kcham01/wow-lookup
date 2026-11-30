@@ -62,7 +62,7 @@ public sealed class ForeverDbImporterTests : IDisposable
             ns.recipes = {["First Aid"]={{1244431,"Minor Healing Potion",0,0,0,0,118,1,"","t",0,1,0},{30021,"Crystal Infused Bandage",0,300,330,360,23684,4,"23567:1,14047:10","",0,0,0}},
             Alchemy={{7183,"Elixir of Minor Defense",1,55,75,95,5997,1,"765:1","a",0,0,0},{426607,"Elixir of Coalesced Regret",90,100,110,120,210708,1,"3820:5","i210709",0,0,0}},
             Tailoring={{435848,"Invoker's Mantle",150,170,185,200,215365,1,"4305:4","i215370",0,0,0},{439085,"Crimson Silk Robe",205,220,235,250,217245,1,"4305:8","i217244",0,0,0}},
-            Engineering={{1266943,"SAF-T Teleport",300,320,330,340,260830,1,"238786:1,260813:2","i264240",0,1,0}},
+            Engineering={{1266943,"SAF-T Teleport",300,320,330,340,260830,1,"238786:1,260813:2","i264240",0,1,0},{1266950,"Gadget Nobody Found",300,320,330,340,299991,1,"299990:1","i264240",0,1,0}},
             Enchanting={{14810,"Greater Mystic Wand",175,195,215,235,217287,1,"11291:1,11134:1","t",0,0,0}}}
             ns.names = {[5997]="Elixir of Minor Defense",[210708]="Elixir of Coalesced Regret",[215365]="Invoker's Mantle",[260830]="SAF-T Teleport",[260813]="SAF-T Tube",[4305]="Bolt of Silk Cloth",[217287]="Greater Mystic Wand",[11291]="Star Wood",[11134]="Lesser Mystic Essence",[14047]="Runecloth",[23684]="Crystal Infused Bandage",[19449]="Formula: Enchant Weapon - Mighty Intellect",[765]="Silverleaf",[3820]="Stranglekelp"}
             ns.recipeInfo = {[426607]={sp="sod",rl=20,il=25},[435848]={sp="sod",rl=25,il=30,dr="Shadowhide Darkweaver"},[1266943]={t="Arclight Spanner",fo="Anarchist's Workbench",mi=1},
@@ -506,10 +506,35 @@ public sealed class ForeverDbImporterTests : IDisposable
     {
         var result = Import();
         Assert.Equal("Engineering · skill 300 · hidden until found", Find(result, EntityKind.Spell, 1266943).Subtitle);
-        var reagents = Assert.Single(Page(result, EntityKind.Spell, 1266943).Sections, s => s.Title == "Reagents");
-        Assert.Equal("Undiscovered item (ID 238786)", reagents.Rows[0].Text);
-        // Season of Discovery used that number for something else; Forever's own items never borrow its names.
-        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Item && r.Id == 238786);
+        // The game hides the reagent, but AllTheThings' Forever database names it (and Forever's guides list it so).
+        var page = Page(result, EntityKind.Spell, 1266943);
+        var reagents = Assert.Single(page.Sections, s => s.Title == "Reagents");
+        Assert.Equal("Schematic: Tinker: Teleport", reagents.Rows[0].Text);
+        Assert.Equal("hidden until found", reagents.Rows[0].Tag);
+        Assert.Contains(page.Facts, f => f.Label == "Hidden until found" && f.Value.Contains("AllTheThings"));
+
+        // A hidden item nothing names stays undiscovered, with no page of its own.
+        var unknown = Assert.Single(Page(result, EntityKind.Spell, 1266950).Sections, s => s.Title == "Makes");
+        Assert.Equal("Undiscovered item (ID 299991)", unknown.Rows[0].Text);
+        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Item && r.Id == 299991);
+    }
+
+    [Fact]
+    public void Items_have_the_game_s_icons_and_quality()
+    {
+        var result = Import();
+        // Thunderfury: its icon and quality from the Forever client's tables.
+        var page = Page(result, EntityKind.Item, 19019);
+        Assert.Equal("inv_sword_39", page.Icon);
+        Assert.Equal(Pages.Tone.Legendary, page.TitleTone);
+        // Linen Cloth's row on a page carries its icon; ForeverDB has no quality for it, the client does.
+        var drops = Page(result, EntityKind.Npc, 61).Sections.SelectMany(s => s.Rows).First(r => r.Link == new Pages.PageLink(EntityKind.Item, 2589));
+        Assert.Equal("inv_fabric_linen_01", drops.Icon);
+        Assert.Equal(Pages.Tone.Common, drops.Tone);
+        Assert.Equal("Cloth", drops.Sub);
+        // A class page shows the class's icon; a recipe shows what it makes.
+        Assert.Equal("classicon_warrior", Page(result, EntityKind.Class, 1).Icon);
+        Assert.Equal("inv_potion_63", Page(result, EntityKind.Spell, 7183).Icon);
     }
 
     [Fact]

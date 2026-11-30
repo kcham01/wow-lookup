@@ -30,34 +30,37 @@ public static partial class ForeverDbImporter
     /// <summary>What kind of item it is, in a few words: "One-hand sword", "Mail chest", "Finger", "Potion".</summary>
     private static string? ItemKindText(ForeverDbIndex x, int id)
     {
-        if (x.Gear.TryGetValue(id, out var g))
+        // The item's class, subclass and slot: ForeverDB's gear table, else the Forever client's Item table,
+        // else QuestieDB's (Classic) class and subclass.
+        int cls, sub, inv;
+        if (x.Gear.TryGetValue(id, out var g)) (cls, sub, inv) = (g.Class, g.Subclass, g.Slot);
+        else if (GameIcons.Instance.ItemKinds.TryGetValue(id, out var c)) (cls, sub, inv) = c;
+        else if (FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k)) (cls, sub, inv) = (k.Class, k.Subclass, 0);
+        else return RecipePrefix(x, id) is { } prefix ? prefix switch { "Plans" => "Blacksmithing plans", "Formula" => "Enchanting formula", _ => prefix } : null;
+
+        var type = ItemTypes.Type(cls, sub);
+        var slot = ItemTypes.Slot(inv);
+        if (cls == 2 && type is not null)
         {
-            var type = ItemTypes.Type(g.Class, g.Subclass);
-            var slot = ItemTypes.Slot(g.Slot);
-            if (g.Class == 2 && type is not null)
+            if (type.StartsWith("Two-handed", StringComparison.Ordinal) || type is "Bow" or "Gun" or "Crossbow" or "Wand" or "Thrown" or "Polearm" or "Staff" or "Fishing pole")
+                return type;
+            return slot switch
             {
-                if (type.StartsWith("Two-handed", StringComparison.Ordinal) || type is "Bow" or "Gun" or "Crossbow" or "Wand" or "Thrown" or "Polearm" or "Staff" or "Fishing pole")
-                    return type;
-                return slot switch
-                {
-                    "One-hand" => $"One-hand {type.ToLowerInvariant()}",
-                    "Main hand" => $"Main-hand {type.ToLowerInvariant()}",
-                    "Off hand" => $"Off-hand {type.ToLowerInvariant()}",
-                    "Two-hand" => $"Two-hand {type.ToLowerInvariant()}",
-                    _ => type,
-                };
-            }
-            if (g.Class == 4)
-            {
-                if (g.Slot is 16) return "Back";
-                if (g.Slot is 4 or 19 or 2 or 11 or 12 or 23) return slot;
-                if (g.Subclass is >= 1 and <= 4 && slot is not null && type is not null) return $"{type} {slot.ToLowerInvariant()}";
-                return type ?? slot;
-            }
+                "One-hand" => $"One-hand {type.ToLowerInvariant()}",
+                "Main hand" => $"Main-hand {type.ToLowerInvariant()}",
+                "Off hand" => $"Off-hand {type.ToLowerInvariant()}",
+                "Two-hand" => $"Two-hand {type.ToLowerInvariant()}",
+                _ => type,
+            };
+        }
+        if (cls == 4)
+        {
+            if (inv is 16) return "Back";
+            if (inv is 4 or 19 or 2 or 11 or 12 or 23) return slot;
+            if (sub is >= 1 and <= 4 && slot is not null && type is not null) return $"{type} {slot.ToLowerInvariant()}";
             return type ?? slot;
         }
-        if (FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k)) return ItemTypes.Type(k.Class, k.Subclass);
-        return RecipePrefix(x, id) is { } prefix ? prefix switch { "Plans" => "Blacksmithing plans", "Formula" => "Enchanting formula", _ => prefix } : null;
+        return type ?? slot;
     }
 
     private static readonly string[] RecipePrefixes = { "Pattern", "Plans", "Formula", "Schematic", "Recipe", "Manual" };
@@ -68,7 +71,38 @@ public static partial class ForeverDbImporter
 
     /// <summary>An item that teaches a recipe (QuestieDB's item class, or the game's "Pattern:" style name for new ones).</summary>
     private static bool IsRecipeItem(ForeverDbIndex x, int id) =>
-        FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k) ? k.Class == 9 : RecipePrefix(x, id) is not null;
+        GameIcons.Instance.ItemKinds.TryGetValue(id, out var c) ? c.Class == 9
+        : FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k) ? k.Class == 9
+        : RecipePrefix(x, id) is not null;
+
+    /// <summary>An item's icon (the game's file name), or null when the client has none.</summary>
+    private static string? ItemIcon(int id) => GameIcons.Instance.ItemIcons.GetValueOrDefault(id);
+
+    /// <summary>A spell's icon: a recipe shows what it makes; a class spell its own icon.</summary>
+    private static string? SpellIcon(ForeverDbIndex x, int id) =>
+        x.Recipes.TryGetValue(id, out var r) && r.Makes > 0 && ItemIcon(r.Makes) is { } product ? product
+        : GameIcons.Instance.SpellIcons.TryGetValue(id, out var s) ? s.Icon
+        : x.Recipes.TryGetValue(id, out var recipe) ? ProfessionIcon(recipe.Profession)
+        : null;
+
+    private static string? ProfessionIcon(string profession) => profession switch
+    {
+        "Alchemy" => "trade_alchemy",
+        "Blacksmithing" => "trade_blacksmithing",
+        "Enchanting" => "trade_engraving",
+        "Engineering" => "trade_engineering",
+        "Leatherworking" => "trade_leatherworking",
+        "Tailoring" => "trade_tailoring",
+        "Herbalism" => "trade_herbalism",
+        "Mining" => "trade_mining",
+        "Skinning" => "inv_misc_pelt_wolf_01",
+        "Cooking" => "inv_misc_food_15",
+        "First Aid" => "spell_holy_sealofsacrifice",
+        "Fishing" => "trade_fishing",
+        _ => null,
+    };
+
+    private static string ClassIcon(string token) => "classicon_" + token.ToLowerInvariant();
 
     /// <summary>
     /// Split a sentence into plain and linked pieces: each name from <paramref name="names"/> found in it (whole words,

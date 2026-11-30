@@ -108,10 +108,20 @@
                             CommandParameter="{Binding Link}">
                         <Grid>
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="6" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"
+                                    BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}"
+                                    Visibility="{Binding HasIcon, Converter={StaticResource ShowWhenTrue}}">
+                                <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Image.Clip>
+                                        <RectangleGeometry Rect="0,0,26,26" RadiusX="5" RadiusY="5" />
+                                    </Image.Clip>
+                                </Image>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
                                     <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
@@ -121,7 +131,7 @@
                                 <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                 <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11.5" VerticalAlignment="Center"
                                            Margin="0,0,12,0" MaxWidth="220" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
@@ -156,10 +166,18 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="36" Height="36" CornerRadius="8" BorderThickness="1.5" VerticalAlignment="Center"
+                    <Border Width="38" Height="38" CornerRadius="8" BorderThickness="1.5" VerticalAlignment="Center"
                             BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}">
-                        <TextBlock Text="{Binding IconLetter}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Foreground}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Grid>
+                            <TextBlock Text="{Binding IconLetter}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenFalse}}" />
+                            <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                <Image.Clip>
+                                    <RectangleGeometry Rect="0,0,35,35" RadiusX="6.5" RadiusY="6.5" />
+                                </Image.Clip>
+                            </Image>
+                        </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
@@ -811,11 +829,19 @@
 
                         <!-- Title, with the item's icon -->
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="58" Height="58" CornerRadius="12" BorderThickness="2" Margin="0,2,18,0"
+                            <Border DockPanel.Dock="Left" Width="60" Height="60" CornerRadius="12" BorderThickness="2" Margin="0,2,18,0"
                                     VerticalAlignment="Top" BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}"
                                     Visibility="{Binding ShowIcon, Converter={StaticResource ShowWhenTrue}}">
-                                <TextBlock Text="{Binding IconLetter}" FontSize="24" FontWeight="Bold" Foreground="{Binding TitleBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Grid>
+                                    <TextBlock Text="{Binding IconLetter}" FontSize="24" FontWeight="Bold" Foreground="{Binding TitleBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenFalse}}" />
+                                    <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Clip>
+                                            <RectangleGeometry Rect="0,0,56,56" RadiusX="10" RadiusY="10" />
+                                        </Image.Clip>
+                                    </Image>
+                                </Grid>
                             </Border>
                             <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="38" FontWeight="Bold"
                                        Foreground="{Binding TitleBrush}" TextWrapping="Wrap" LineHeight="46" />

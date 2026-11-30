@@ -62,6 +62,7 @@ public sealed class MainViewModel : ObservableObject
 
         _maps = new MapLibrary(Path.Combine(AppPaths.DataFolder, "Maps"));
         Images = new MapImages(_maps);
+        Icons = new IconLibrary(Path.Combine(AppPaths.DataFolder, "Icons"));
         Map = new MapPanelViewModel(Images);
         ShowOnMapCommand = new RelayCommand<RowVm>(row =>
         {
@@ -79,6 +80,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Zone map pictures shared by every page.</summary>
     public MapImages Images { get; }
+
+    /// <summary>The game's icons, shared by every page.</summary>
+    public IconLibrary Icons { get; }
 
     public RelayCommand ShowPageMapCommand { get; }
     public RelayCommand GoHomeCommand { get; }
@@ -379,7 +383,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        CurrentPage = new PageViewModel(page, Images);
+        CurrentPage = new PageViewModel(page, Images, Icons);
         Map.Close();
         _leftPageByBack = false;
         Mode = ViewMode.Page;

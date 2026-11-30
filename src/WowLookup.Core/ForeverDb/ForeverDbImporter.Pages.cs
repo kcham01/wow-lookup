@@ -53,16 +53,33 @@ public static partial class ForeverDbImporter
             var name = Name(kind, id);
             var row = new PageRow
             {
-                Text = name ?? $"Unknown {KindLabel(kind).ToLowerInvariant()} (ID {id})",
+                Text = name ?? kind switch
+                {
+                    EntityKind.Object => $"An object no database names (ID {id})",
+                    EntityKind.Npc => $"A creature no database names (ID {id})",
+                    _ => $"Unknown {KindLabel(kind).ToLowerInvariant()} (ID {id})",
+                },
                 Link = name is null ? null : new PageLink(kind, id),
                 Detail = detail,
                 Tag = tag,
                 Indent = indent,
             };
-            if (kind == EntityKind.Item)
+            switch (kind)
             {
-                row.Tone = ItemTone(X, id);
-                row.Sub = ItemKindText(X, id);
+                case EntityKind.Item:
+                    row.Tone = ItemTone(X, id);
+                    row.Sub = ItemKindText(X, id);
+                    row.Icon = ItemIcon(id);
+                    break;
+                case EntityKind.Spell:
+                    row.Icon = SpellIcon(X, id);
+                    break;
+                case EntityKind.Class when ClassList().FirstOrDefault(c => c.Id == id) is { Token.Length: > 0 } cls:
+                    row.Icon = ClassIcon(cls.Token);
+                    break;
+                case EntityKind.Profession when ProfessionList.FirstOrDefault(p => p.Id == id) is { Name: not null } prof:
+                    row.Icon = ProfessionIcon(prof.Name);
+                    break;
             }
             return row;
         }
@@ -281,6 +298,7 @@ public static partial class ForeverDbImporter
         var finder = x.GearItems.GetValueOrDefault(r.Id);
 
         page.ShowIcon = true;
+        page.Icon = ItemIcon(r.Id);
         page.TitleTone = ItemTone(x, r.Id);
         if (x.ItemQuality.TryGetValue(r.Id, out var quality) && ItemTypes.Quality(quality) is { } qualityName)
             page.Tags.Add(new PageTag { Text = qualityName, Tone = QualityTone(quality) });
@@ -324,6 +342,12 @@ public static partial class ForeverDbImporter
         else if (facts.IsChanged) page.Facts.Add(new PageFact { Label = "Forever", Value = "Different from Classic" });
         if (x.SeasonOfDiscoveryNamedItems.Contains(r.Id))
             page.Facts.Add(new PageFact { Label = "Not confirmed in Forever", Value = "A Season of Discovery item: ForeverDB doesn't list it, so its name comes from Season of Discovery data" });
+        if (x.NamedAfterRecipe.Contains(r.Id))
+            page.Facts.Add(new PageFact { Label = "Name", Value = "From the recipe that makes it (a leftover from Season of Discovery): no game table or database names the item itself" });
+        if (x.NamedByOtherDatabases.Contains(r.Id))
+            page.Facts.Add(new PageFact { Label = "Name", Value = "From AllTheThings' and QuestieDB's Forever databases: neither ForeverDB nor the game's item tables name it" });
+        if (x.ClassicQuality.Contains(r.Id))
+            page.Facts.Add(new PageFact { Label = "Quality", Value = "From Classic: the game hides this item until players find it" });
         if (facts.Reputation is not null) page.Facts.Add(new PageFact { Label = "Reputation needed", Value = facts.Reputation });
         foreach (var s in finder?.Sources ?? new())
         {
@@ -930,6 +954,12 @@ public static partial class ForeverDbImporter
     /// <summary>One objective: what to do, how many, and where (for an item, where it comes from).</summary>
     private static PageRow ObjectiveRow(PageContext c, QuestData q, string? objectiveText, EntityKind kind, int id, int count)
     {
+        // A hidden "kill credit" creature the game uses to count an action ("[DNT] Kill Credit: Place Explosives"):
+        // the step is the action itself.
+        if (kind == EntityKind.Npc && c.Name(kind, id) is null && GameIcons.Instance.NpcNames.TryGetValue(id, out var credit)
+            && Regex.Match(credit, @"^\[DNT\]\s*Kill Credit:?\s*(.+)$", RegexOptions.IgnoreCase) is { Success: true } m)
+            return new PageRow { Text = m.Groups[1].Value.Trim(), Lead = "Do", Detail = count > 1 ? $"×{count}" : null };
+
         var row = c.Row(kind, id, count > 1 ? $"×{count}" : null);
         row.Lead = kind switch
         {
@@ -1440,6 +1470,8 @@ public static partial class ForeverDbImporter
         var page = NewPage(r);
         page.Facts.Add(new PageFact { Label = "Spell ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
 
+        page.Icon = SpellIcon(x, r.Id);
+        page.ShowIcon = page.Icon is not null;
         if (x.ClassSpells.TryGetValue(r.Id, out var spell))
         {
             foreach (var cls in spell.Classes) page.Tags.Add(new PageTag { Text = cls });
@@ -1544,9 +1576,12 @@ public static partial class ForeverDbImporter
                     page.Facts.Add(new PageFact
                     {
                         Label = "Hidden until found",
-                        Value = recipe.UnnamedItems.Contains(recipe.Makes) && recipe.Makes > 0
-                            ? "The game hides the item this makes until players find it, so its name isn't known yet"
-                            : "The game hides one of its reagents until players find it, so its name isn't known yet",
+                        Value = (recipe.UnnamedItems.Contains(recipe.Makes) && recipe.Makes > 0
+                                ? "The game hides the item this makes until players find it"
+                                : "The game hides one of its reagents until players find it")
+                            + (recipe.UnnamedItems.All(i => c.Name(EntityKind.Item, i) is not null)
+                                ? ". AllTheThings' Forever database has its name"
+                                : ", so its name isn't known yet"),
                     });
                     break;
                 case RecipeStatus.Speculation:
@@ -1564,9 +1599,9 @@ public static partial class ForeverDbImporter
             PageRow ItemRow(int item, string? detail)
             {
                 var row = c.Row(EntityKind.Item, item, detail);
-                if (c.Name(EntityKind.Item, item) is null && recipe.Status == RecipeStatus.HiddenUntilFound)
+                if (recipe.Status == RecipeStatus.HiddenUntilFound && recipe.UnnamedItems.Contains(item))
                 {
-                    row.Text = $"Undiscovered item (ID {item})";
+                    if (c.Name(EntityKind.Item, item) is null) row.Text = $"Undiscovered item (ID {item})";
                     row.Tag = "hidden until found";
                 }
                 return row;

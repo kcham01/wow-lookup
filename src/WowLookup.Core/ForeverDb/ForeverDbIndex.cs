@@ -911,10 +911,16 @@ internal sealed partial class ForeverDbIndex
             foreach (var (item, _) in facts.IntegerEntries()) if (item is > 0 and <= int.MaxValue) items.Add((int)item);
         }
         npcs.UnionWith(Trains.Keys);
+        items.UnionWith(RewardedBy.Keys);
+        items.UnionWith(GearItems.Keys);
 
+        // The Forever client's own names (its ItemSparse table) before QuestieDB's, which are often Classic's.
+        Fill(ItemNames, items, GameIcons.Instance.ClientNames);
         Fill(ItemNames, items, fallback.Items);
         Fill(NpcNames, npcs, fallback.Npcs);
         Fill(ObjectNames, objects, fallback.Objects);
+        Fill(NpcNames, npcs, GameIcons.Instance.NpcNames);
+        Fill(ObjectNames, objects, GameIcons.Instance.ObjectNames);
 
         // Drop sources ForeverDB names without a number (its item facts and the Drop Tables data):
         // when exactly one creature or object in QuestieDB has the name, that's the one.
@@ -950,7 +956,36 @@ internal sealed partial class ForeverDbIndex
             ItemNames[id] = name;
             SeasonOfDiscoveryNamedItems.Add(id);
         }
+
+        // Then AllTheThings' and QuestieDB's Forever databases (via forever-db) for items nothing else names. These are
+        // Forever databases, so they also name some items the game hides until found (the Tinker schematics a
+        // few new engineering recipes use, which Forever's profession guides list by the same names).
+        foreach (var id in items)
+        {
+            if (ItemNames.ContainsKey(id)) continue;
+            if (!GameIcons.Instance.OtherNames.TryGetValue(id, out var name) || Junk.IsJunk(name)) continue;
+            ItemNames[id] = name;
+            NamedByOtherDatabases.Add(id);
+        }
+
+        // Last: armor or a weapon that a leftover recipe (not in Forever, or not confirmed) makes, when no table names
+        // it, is named after the recipe: crafted gear has its recipe's name. Only gear, which the client's Item table
+        // shows it is: other recipes are often named differently from what they make ("Transmute: Arcanite").
+        foreach (var r in Recipes.Values)
+        {
+            if (r.Status is not (RecipeStatus.Speculation or RecipeStatus.NotConfirmed) || r.Makes <= 0
+                || ItemNames.ContainsKey(r.Makes) || Junk.IsJunk(r.Name)
+                || !GameIcons.Instance.ItemKinds.TryGetValue(r.Makes, out var kind) || kind.Class is not (2 or 4)) continue;
+            ItemNames[r.Makes] = r.Name;
+            NamedAfterRecipe.Add(r.Makes);
+        }
     }
+
+    /// <summary>Items named only by AllTheThings' or QuestieDB's Forever database (the item page says so).</summary>
+    public readonly HashSet<int> NamedByOtherDatabases = new();
+
+    /// <summary>Season of Discovery leftovers' products, named after the recipe that makes them (the item page says so).</summary>
+    public readonly HashSet<int> NamedAfterRecipe = new();
 
     private static void Fill(Dictionary<int, string> names, HashSet<int> wanted, Dictionary<int, string> fallback)
     {
@@ -998,7 +1033,7 @@ internal sealed partial class ForeverDbIndex
             if (value is not string name || id is <= 0 or > int.MaxValue) continue;
             if (split && name.IndexOf('|') is var bar and >= 0) name = name[..bar];
             name = name.Trim();
-            if (name.Length > 0) names.TryAdd((int)id, name);
+            if (name.Length > 0 && !Junk.IsJunk(name)) names.TryAdd((int)id, name);
         }
     }
 

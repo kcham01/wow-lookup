@@ -14,7 +14,8 @@ internal static partial class Junk
         return JunkPattern().IsMatch(name);
     }
 
-    // OLDRecruit's Belt · Deprecated ... · Monster - Sword · [PH] ... · [DNT] ... · zzOLD ... · TEST ... · ... DO NOT USE
-    [GeneratedRegex(@"^(OLD[A-Z]|Deprecated\b|Monster - |\[(PH|DNT|DND)\]|zz|TEST\b)|DO NOT USE|\(old\)$", RegexOptions.CultureInvariant)]
+    // OLDRecruit's Belt · Deprecated ... · Monster - Sword · [PH] ... · [DNT] ... · zzOLD ... · TEST ... · ... DO NOT USE ·
+    // Elixir of Tongues (NYI) (never put in the game) · Item #280505 (a placeholder for an item the game hides)
+    [GeneratedRegex(@"^(OLD[A-Z]|Deprecated\b|Monster - |\[(PH|DNT|DND)\]|zz|TEST\b|Item #\d+$)|DO NOT USE|\(old\)$|\(NYI\)", RegexOptions.CultureInvariant)]
     private static partial Regex JunkPattern();
 }

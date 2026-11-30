@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- Names from QuestieDB for things ForeverDB refers to without naming. Rebuild with tools/build_fallback_names.py. -->
     <EmbeddedResource Include="Data\FallbackNames.tsv.gz" LogicalName="WowLookup.Core.FallbackNames.tsv.gz" />
+    <!-- Icons and qualities from the WoW Forever client's tables. Rebuild with tools/build_icons.py. -->
+    <EmbeddedResource Include="Data\Icons.tsv.gz" LogicalName="WowLookup.Core.Icons.tsv.gz" />
   </ItemGroup>
 
 </Project>

@@ -47,6 +47,9 @@ internal sealed partial class ForeverDbIndex
     public readonly Dictionary<int, GearInfo> Gear = new();
     public readonly List<ClassGear> ClassGear = new();
     public readonly Dictionary<int, int> ItemQuality = new();
+
+    /// <summary>Items whose quality is Classic's, because the Forever client hides them.</summary>
+    public readonly HashSet<int> ClassicQuality = new();
     public readonly Dictionary<int, GearFinderItem> GearItems = new();
     public readonly Dictionary<int, QuestGuideData> QuestGuides = new();
 
@@ -89,7 +92,11 @@ internal sealed partial class ForeverDbIndex
             }
         }
 
-        // Quality: the Forever client's dungeon loot and the quest guide's rewards ("name|quality")
+        // Quality: the Forever client's own tables first (its search table, then ItemSparse); then ForeverDB's
+        // dungeon loot and quest rewards ("name|quality"; its dungeon list shows grey items as white, which the
+        // client's tables correct); last, Classic's quality for items the client hides.
+        foreach (var (id, (q, source)) in GameIcons.Instance.ItemQualities)
+            if (source is 'c' or 's') ItemQuality[id] = q;
         foreach (var table in new[] { Table("dgItems"), Table("qgItems") })
         {
             if (table is null) continue;
@@ -99,6 +106,8 @@ internal sealed partial class ForeverDbIndex
                     ItemQuality.TryAdd((int)id, q);
             }
         }
+        foreach (var (id, (q, source)) in GameIcons.Instance.ItemQualities)
+            if (source == 'k' && ItemQuality.TryAdd(id, q)) ClassicQuality.Add(id);
         AddNames(ItemNames, Table("qgItems"), split: true);
 
         // The gear finder: "id (base 36)|name|groups|flags|side|twin|limit|sources" (GearFinder.lua GF.item)

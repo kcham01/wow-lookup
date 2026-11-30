@@ -67,19 +67,42 @@ public static class ToneBrushes
 /// A page ready to show: the heading (tags, title, summary), the big numbers and map, the sections in the
 /// main column, and the facts and side sections in the column beside it.
 /// </summary>
-public sealed class PageViewModel
+public sealed class PageViewModel : ObservableObject
 {
-    public PageViewModel(EntityPage page, MapImages maps)
+    private readonly IconLibrary _icons;
+    private BitmapSource? _iconImage;
+
+    /// <summary>The game's icon for the page (an item, a spell, a class), once it has loaded.</summary>
+    public BitmapSource? IconImage
+    {
+        get => _iconImage;
+        private set
+        {
+            if (SetProperty(ref _iconImage, value)) OnPropertyChanged(nameof(HasIconImage));
+        }
+    }
+
+    public bool HasIconImage => IconImage is not null;
+
+    private async Task LoadIconAsync()
+    {
+        var icon = Page.Icon ?? await _icons.LookUpAsync(Page.Kind, Page.Id);
+        if (icon is not null) IconImage = await _icons.GetAsync(icon);
+    }
+
+    public PageViewModel(EntityPage page, MapImages maps, IconLibrary icons)
     {
         Page = page;
+        _icons = icons;
+        if (page.ShowIcon) _ = LoadIconAsync();
         Tags = page.Tags.Select(t => new TagVm(t)).ToList();
         Summary = page.Summary;
         Stats = page.Stats.Select(s => new StatVm(s)).ToList();
         Facts = page.Facts.Select(f => new FactVm(f)).ToList();
         HeroMap = page.Map is { } map && map.Markers.Count > 0 ? new HeroMapVm(map, maps) : null;
 
-        MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, maps)).ToList();
-        SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, maps)).ToList();
+        MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, maps, icons)).ToList();
+        SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, maps, icons)).ToList();
 
         KindLabel = page.Kind switch
         {
@@ -194,15 +217,15 @@ public sealed class SectionVm : ObservableObject
     private bool _expanded;
     private TabVm? _selectedTab;
 
-    public SectionVm(PageSection section, MapImages maps)
+    public SectionVm(PageSection section, MapImages maps, IconLibrary icons)
     {
         Section = section;
-        Rows = section.Rows.Select((r, i) => new RowVm(r, maps, i == 0)).ToList();
+        Rows = section.Rows.Select((r, i) => new RowVm(r, maps, icons, i == 0)).ToList();
         if (section.Kind == SectionKind.Progress)
         {
             for (var i = 0; i < Rows.Count; i++) Rows[i].IsLast = i == Rows.Count - 1;
         }
-        Tabs = section.Tabs?.Select((t, i) => new TabVm(t, i + 1, this, maps)).ToList() ?? new List<TabVm>();
+        Tabs = section.Tabs?.Select((t, i) => new TabVm(t, i + 1, this, maps, icons)).ToList() ?? new List<TabVm>();
         _selectedTab = Tabs.FirstOrDefault();
         if (_selectedTab is not null) _selectedTab.IsSelected = true;
         ShowAllCommand = new RelayCommand(() => Expanded = !Expanded);
@@ -258,12 +281,12 @@ public sealed class TabVm : ObservableObject
     private readonly SectionVm _owner;
     private bool _isSelected;
 
-    public TabVm(PageTab tab, int number, SectionVm owner, MapImages maps)
+    public TabVm(PageTab tab, int number, SectionVm owner, MapImages maps, IconLibrary icons)
     {
         Tab = tab;
         Number = number;
         _owner = owner;
-        Sections = tab.Sections.Select(s => new SectionVm(s, maps)).ToList();
+        Sections = tab.Sections.Select(s => new SectionVm(s, maps, icons)).ToList();
         SelectCommand = new RelayCommand(() => _owner.SelectedTab = this);
     }
 
@@ -290,14 +313,47 @@ public sealed class TabVm : ObservableObject
 public sealed class RowVm : ObservableObject
 {
     private readonly MapImages _maps;
+    private readonly IconLibrary _icons;
     private BitmapSource? _miniMap;
     private bool _miniMapRequested;
+    private BitmapSource? _iconImage;
+    private bool _iconRequested;
 
-    public RowVm(PageRow row, MapImages maps, bool first)
+    public RowVm(PageRow row, MapImages maps, IconLibrary icons, bool first)
     {
         Row = row;
         _maps = maps;
+        _icons = icons;
         IsFirst = first;
+    }
+
+    /// <summary>The row has (or may get) a game icon: items and spells, classes and professions.</summary>
+    public bool HasIcon => Row.Icon is not null || Row.Link?.Kind is EntityKind.Item or EntityKind.Spell;
+
+    /// <summary>The game's icon, loaded (and downloaded the first time) when the row is first drawn.</summary>
+    public BitmapSource? IconImage
+    {
+        get
+        {
+            if (!_iconRequested && HasIcon)
+            {
+                _iconRequested = true;
+                _ = LoadIconAsync();
+            }
+            return _iconImage;
+        }
+    }
+
+    public bool HasIconImage => _iconImage is not null;
+
+    private async Task LoadIconAsync()
+    {
+        var icon = Row.Icon ?? (Row.Link is { } link ? await _icons.LookUpAsync(link.Kind, link.Id) : null);
+        if (icon is null) return;
+        _iconImage = await _icons.GetAsync(icon);
+        if (_iconImage is null) return;
+        OnPropertyChanged(nameof(IconImage));
+        OnPropertyChanged(nameof(HasIconImage));
     }
 
     public PageRow Row { get; }

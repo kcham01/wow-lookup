@@ -119,6 +119,9 @@ public sealed class PageRow
 
     /// <summary>A short badge, e.g. "New" or "chain of 7".</summary>
     public string? Badge { get; set; }
+
+    /// <summary>The game's icon for the item or spell (its file name, e.g. "inv_sword_39").</summary>
+    public string? Icon { get; set; }
 }
 
 /// <summary>How a section is drawn.</summary>
@@ -190,8 +193,11 @@ public sealed class EntityPage
     /// <summary>The title's colour, e.g. an item's quality.</summary>
     public Tone TitleTone { get; set; }
 
-    /// <summary>Draw an item icon beside the title, framed in the title's colour.</summary>
+    /// <summary>Draw an icon beside the title, framed in the title's colour.</summary>
     public bool ShowIcon { get; set; }
+
+    /// <summary>The game's icon (its file name, e.g. "inv_sword_39").</summary>
+    public string? Icon { get; set; }
 
     public List<PageTag> Tags { get; set; } = new();
 
