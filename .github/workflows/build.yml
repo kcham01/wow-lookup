@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Screenshots of the app are pushed to the ci-screenshots branch, so how pages look can be checked without Windows.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -40,3 +44,29 @@ jobs:
           name: WowLookup-win-x64
           path: publish/WowLookup.exe
           if-no-files-found: error
+
+      # Opens the pages in tests/screenshots/pages and saves pictures of the window (Screenshots.cs).
+      - name: Screenshots
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $out = Join-Path $pwd 'shots'
+          $p = Start-Process -FilePath publish/WowLookup.exe -ArgumentList '--screenshots', (Join-Path $pwd 'tests/screenshots/pages'), $out -PassThru -Wait
+          Get-ChildItem $out | Format-Table Name, Length
+          if (Test-Path (Join-Path $out 'binding-errors.txt')) { Get-Content (Join-Path $out 'binding-errors.txt') -TotalCount 60 }
+          if (Test-Path (Join-Path $out 'error.txt')) { Get-Content (Join-Path $out 'error.txt'); exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Error "exit code $($p.ExitCode)"; exit 1 }
+
+      - name: Publish screenshots
+        if: always() && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path shots)) { exit 0 }
+          Set-Location shots
+          git init -q -b ci-screenshots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          "Screenshots of ${{ github.sha }} (${{ github.ref_name }})" | Out-File -Encoding utf8 README.txt
+          git add -A
+          git commit -q -m "Screenshots of ${{ github.sha }}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots

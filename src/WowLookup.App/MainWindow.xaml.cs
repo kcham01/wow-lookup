@@ -14,12 +14,17 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
 
     public MainWindow()
+        : this(MainViewModel.DefaultDatabasePath(), checkForUpdates: true)
+    {
+    }
+
+    /// <param name="checkForUpdates">Look for ForeverDB and import it when it changed (off when taking screenshots).</param>
+    public MainWindow(string databasePath, bool checkForUpdates)
     {
         InitializeComponent();
 
-        var path = MainViewModel.DefaultDatabasePath();
-        var database = LookupDatabase.OpenFile(path);
-        _viewModel = new MainViewModel(database, path);
+        var database = LookupDatabase.OpenFile(databasePath);
+        _viewModel = new MainViewModel(database, databasePath);
         DataContext = _viewModel;
         _viewModel.PageOpened += (_, _) => ScrollPageToTop();
         _viewModel.Map.Shown += (_, _) => ResetMapView();
@@ -29,10 +34,13 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             SearchBox.Focus();
+            if (!checkForUpdates) return;
             _ = _viewModel.DownloadMapsAsync();
             await _viewModel.Import.CheckForUpdatesAsync();
         };
     }
+
+    public MainViewModel ViewModel => _viewModel;
 
     private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
     {
@@ -75,13 +83,6 @@ public partial class MainWindow : Window
 
     /// <summary>Clicking the search box while a page is open shows the results again.</summary>
     private void SearchBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => _viewModel.ShowResults();
-
-    /// <summary>Clicking a sidebar item shows that section, even when it's already selected.</summary>
-    private void SidebarList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        if (ItemsControl.ContainerFromElement(SidebarList, (DependencyObject)e.OriginalSource) is ListBoxItem)
-            Dispatcher.InvokeAsync(_viewModel.ShowSection);
-    }
 
     private void OpenableItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -144,8 +145,8 @@ public partial class MainWindow : Window
     /// <summary>The map takes about half the page area, within sensible limits.</summary>
     private void SizeMapPanel()
     {
-        var room = ActualWidth - 220;   // less the sidebar
-        MapPanel.Width = Math.Clamp(room * 0.48, 360, 960);
+        var room = ActualWidth - 76;   // less the icon rail
+        MapPanel.Width = Math.Clamp(room * 0.42, 380, 900);
     }
 
     private void ResetMapView()
@@ -208,14 +209,8 @@ public partial class MainWindow : Window
         MapPan.Y = Math.Clamp(MapPan.Y, h - h * zoom, 0);
     }
 
-    private void ScrollPageToTop()
-    {
-        // The page list is created by its template; find its scroll viewer once it exists.
-        Dispatcher.InvokeAsync(() =>
-        {
-            if (FindChild<ScrollViewer>(PageLines) is { } scroll) scroll.ScrollToTop();
-        }, System.Windows.Threading.DispatcherPriority.Loaded);
-    }
+    private void ScrollPageToTop() =>
+        Dispatcher.InvokeAsync(() => PageScroll.ScrollToTop(), System.Windows.Threading.DispatcherPriority.Loaded);
 
     private static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
     {

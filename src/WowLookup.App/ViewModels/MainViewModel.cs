@@ -12,7 +12,7 @@ namespace WowLookup.App.ViewModels;
 /// <summary>What the main area is showing.</summary>
 public enum ViewMode
 {
-    Section,
+    Home,
     Results,
     Page,
 }
@@ -31,14 +31,12 @@ public sealed class MainViewModel : ObservableObject
     private CancellationTokenSource? _searchCancel;
 
     private string _searchText = string.Empty;
-    private string? _selectedSection;
+    private string _rail = HomeRail;
     private string _statusText = string.Empty;
     private string _resultSummary = string.Empty;
     private bool _hasData;
-    private ViewMode _mode = ViewMode.Section;
+    private ViewMode _mode = ViewMode.Home;
     private PageViewModel? _currentPage;
-    private IReadOnlyList<ResultRow> _sectionList = Array.Empty<ResultRow>();
-    private string _sectionIntro = string.Empty;
 
     public MainViewModel(LookupDatabase database, string databasePath)
     {
@@ -63,15 +61,109 @@ public sealed class MainViewModel : ObservableObject
         Import = new DataImportViewModel(database, databasePath, OnDataImported);
 
         _maps = new MapLibrary(Path.Combine(AppPaths.DataFolder, "Maps"));
-        Map = new MapPanelViewModel(_maps);
-        ShowOnMapCommand = new RelayCommand<PageRowLine>(line =>
+        Images = new MapImages(_maps);
+        Map = new MapPanelViewModel(Images);
+        ShowOnMapCommand = new RelayCommand<RowVm>(row =>
         {
-            if (line is not null && CurrentPage is not null) Map.Show(CurrentPage, line);
+            if (row is not null && CurrentPage is not null) Map.Show(CurrentPage, row);
         });
+        ShowPageMapCommand = new RelayCommand(() =>
+        {
+            if (CurrentPage is not null) Map.ShowPageMap(CurrentPage);
+        });
+        GoHomeCommand = new RelayCommand(GoHome);
+        BrowseCommand = new RelayCommand<string>(Browse);
         RefreshMapsText();
-
-        SelectedSection = Sections[0];
         RefreshStatus();
+    }
+
+    /// <summary>Zone map pictures shared by every page.</summary>
+    public MapImages Images { get; }
+
+    public RelayCommand ShowPageMapCommand { get; }
+    public RelayCommand GoHomeCommand { get; }
+
+    /// <summary>Open one of the lists to browse: "Zones", "Dungeons", "Classes" or "Professions".</summary>
+    public RelayCommand<string> BrowseCommand { get; }
+
+    public const string HomeRail = "Home", ZonesRail = "Zones", DungeonsRail = "Dungeons", ClassesRail = "Classes", ProfessionsRail = "Professions";
+
+    /// <summary>Which rail button is lit: follows the page that's open.</summary>
+    public string Rail
+    {
+        get => _rail;
+        private set
+        {
+            if (!SetProperty(ref _rail, value)) return;
+            OnPropertyChanged(nameof(IsHomeRail));
+            OnPropertyChanged(nameof(IsZonesRail));
+            OnPropertyChanged(nameof(IsDungeonsRail));
+            OnPropertyChanged(nameof(IsClassesRail));
+            OnPropertyChanged(nameof(IsProfessionsRail));
+        }
+    }
+
+    public bool IsHomeRail => Rail == HomeRail;
+    public bool IsZonesRail => Rail == ZonesRail;
+    public bool IsDungeonsRail => Rail == DungeonsRail;
+    public bool IsClassesRail => Rail == ClassesRail;
+    public bool IsProfessionsRail => Rail == ProfessionsRail;
+
+    private static int? DirectoryFor(string? rail) => rail switch
+    {
+        ZonesRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ZonesDirectory,
+        DungeonsRail => WowLookup.Core.ForeverDb.ForeverDbImporter.DungeonsDirectory,
+        ClassesRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ClassesDirectory,
+        ProfessionsRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ProfessionsDirectory,
+        _ => null,
+    };
+
+    private static string RailFor(PageLink link) => link.Kind switch
+    {
+        EntityKind.Directory when link.Id == 1 => ZonesRail,
+        EntityKind.Directory when link.Id == 2 => DungeonsRail,
+        EntityKind.Directory when link.Id == 3 => ClassesRail,
+        EntityKind.Directory when link.Id == 4 => ProfessionsRail,
+        EntityKind.Zone or EntityKind.Quest => ZonesRail,
+        EntityKind.Instance => DungeonsRail,
+        EntityKind.Class => ClassesRail,
+        EntityKind.Profession => ProfessionsRail,
+        EntityKind.Spell => string.Empty,
+        _ => string.Empty,
+    };
+
+    public void Browse(string? rail)
+    {
+        if (DirectoryFor(rail) is not int id) return;
+        _searchText = string.Empty;
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(HasQuery));
+        Open(new PageLink(EntityKind.Directory, id));
+    }
+
+    public void GoHome()
+    {
+        _searchText = string.Empty;
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(HasQuery));
+        _leftPageByBack = true;
+        Map.Close();
+        Mode = ViewMode.Home;
+        Rail = HomeRail;
+    }
+
+    /// <summary>How many of each kind there are, for the home page's cards.</summary>
+    public string ZonesCount => CountText(EntityKind.Zone, "zone");
+    public string DungeonsCount => CountText(EntityKind.Instance, "dungeon and raid", "dungeons and raids");
+    public string ClassesCount => CountText(EntityKind.Class, "class", "classes");
+    public string ProfessionsCount => CountText(EntityKind.Profession, "profession");
+
+    private IReadOnlyDictionary<EntityKind, int> _counts = new Dictionary<EntityKind, int>();
+
+    private string CountText(EntityKind kind, string one, string? many = null)
+    {
+        var n = _counts.GetValueOrDefault(kind);
+        return n == 1 ? $"1 {one}" : $"{n:N0} {many ?? one + "s"}";
     }
 
     private readonly MapLibrary _maps;
@@ -81,7 +173,7 @@ public sealed class MainViewModel : ObservableObject
     public MapPanelViewModel Map { get; }
 
     /// <summary>Show a place from the page on the map.</summary>
-    public RelayCommand<PageRowLine> ShowOnMapCommand { get; }
+    public RelayCommand<RowVm> ShowOnMapCommand { get; }
 
     /// <summary>How many zone maps are saved for offline use.</summary>
     public string MapsText
@@ -119,13 +211,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand BackCommand { get; }
     public RelayCommand ForwardCommand { get; }
 
-    /// <summary>The sidebar.</summary>
-    public IReadOnlyList<string> Sections { get; } = new[]
-    {
-        "Home", "Zones", "Dungeons and raids", "Classes", "Items", "NPCs",
-        "Quests", "Professions", "Factions", "Legacy", "Spells",
-    };
-
     public ObservableCollection<ResultRow> Results { get; }
 
     public ICollectionView ResultsView { get; }
@@ -138,13 +223,13 @@ public sealed class MainViewModel : ObservableObject
         private set
         {
             if (!SetProperty(ref _mode, value)) return;
-            OnPropertyChanged(nameof(IsSectionView));
+            OnPropertyChanged(nameof(IsHomeView));
             OnPropertyChanged(nameof(IsResultsView));
             OnPropertyChanged(nameof(IsPageView));
         }
     }
 
-    public bool IsSectionView => Mode == ViewMode.Section;
+    public bool IsHomeView => Mode == ViewMode.Home;
     public bool IsResultsView => Mode == ViewMode.Results;
     public bool IsPageView => Mode == ViewMode.Page;
 
@@ -153,26 +238,6 @@ public sealed class MainViewModel : ObservableObject
         get => _currentPage;
         private set => SetProperty(ref _currentPage, value);
     }
-
-    /// <summary>The list for sidebar sections that have one (all zones, all dungeons and raids).</summary>
-    public IReadOnlyList<ResultRow> SectionList
-    {
-        get => _sectionList;
-        private set
-        {
-            if (SetProperty(ref _sectionList, value)) OnPropertyChanged(nameof(HasSectionList));
-        }
-    }
-
-    public bool HasSectionList => SectionList.Count > 0;
-
-    public string SectionIntro
-    {
-        get => _sectionIntro;
-        private set => SetProperty(ref _sectionIntro, value);
-    }
-
-    public bool IsHome => SelectedSection == "Home";
 
     // ---------------------------------------------------------------- search
 
@@ -195,7 +260,7 @@ public sealed class MainViewModel : ObservableObject
                 _searchCancel?.Cancel();
                 Results.Clear();
                 ResultSummary = string.Empty;
-                Mode = CurrentPage is not null ? ViewMode.Page : ViewMode.Section;
+                Mode = CurrentPage is not null && !_leftPageByBack ? ViewMode.Page : ViewMode.Home;
             }
         }
     }
@@ -209,26 +274,6 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public void ClearSearch() => SearchText = string.Empty;
-
-    public string? SelectedSection
-    {
-        get => _selectedSection;
-        set
-        {
-            if (!SetProperty(ref _selectedSection, value)) return;
-            OnPropertyChanged(nameof(IsHome));
-            LoadSection();
-            if (!HasQuery) Mode = ViewMode.Section;
-            else if (Mode == ViewMode.Page) Mode = ViewMode.Section;
-        }
-    }
-
-    /// <summary>Called when a sidebar item is clicked, even if it's already selected.</summary>
-    public void ShowSection()
-    {
-        _leftPageByBack = false;
-        Mode = ViewMode.Section;
-    }
 
     public bool HasData
     {
@@ -251,6 +296,11 @@ public sealed class MainViewModel : ObservableObject
     public void RefreshStatus()
     {
         var counts = _database.CountByKind();
+        _counts = counts;
+        OnPropertyChanged(nameof(ZonesCount));
+        OnPropertyChanged(nameof(DungeonsCount));
+        OnPropertyChanged(nameof(ClassesCount));
+        OnPropertyChanged(nameof(ProfessionsCount));
         var total = counts.Values.Sum();
         HasData = total > 0;
         StatusText = HasData
@@ -261,28 +311,8 @@ public sealed class MainViewModel : ObservableObject
     private void OnDataImported()
     {
         RefreshStatus();
-        LoadSection();
         if (HasQuery) _ = RunSearchAsync(_searchText);
         if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false);
-    }
-
-    private void LoadSection()
-    {
-        EntityKind? kind = SelectedSection switch
-        {
-            "Zones" => EntityKind.Zone,
-            "Dungeons and raids" => EntityKind.Instance,
-            _ => null,
-        };
-        var intro = SelectedSection switch
-        {
-            "Zones" => "Pick a zone to see its quests, rare spawns, dungeons and quest hubs.",
-            "Dungeons and raids" => "Pick a dungeon or raid to see its bosses, their loot and its quests.",
-            "Home" => string.Empty,
-            _ => "This section's own lists come in a later update. Search finds everything in it already.",
-        };
-        SectionIntro = intro;
-        SectionList = kind is { } k ? _database.ListByKind(k).Select(r => new ResultRow(r)).ToList() : Array.Empty<ResultRow>();
     }
 
     private async Task RunSearchAsync(string query)
@@ -349,10 +379,11 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        CurrentPage = new PageViewModel(page);
+        CurrentPage = new PageViewModel(page, Images);
         Map.Close();
         _leftPageByBack = false;
         Mode = ViewMode.Page;
+        Rail = RailFor(link);
         PageOpened?.Invoke(this, EventArgs.Empty);
     }
 
@@ -373,9 +404,10 @@ public sealed class MainViewModel : ObservableObject
             ShowPage(_history[_historyIndex], addToHistory: false);
             return;
         }
-        // Back from the first page goes to the results (or the section) it was opened from.
+        // Back from the first page goes to the results (or home) it was opened from.
         _leftPageByBack = true;
-        Mode = HasQuery ? ViewMode.Results : ViewMode.Section;
+        Mode = HasQuery ? ViewMode.Results : ViewMode.Home;
+        if (!HasQuery) Rail = HomeRail;
     }
 
     public void GoForward()

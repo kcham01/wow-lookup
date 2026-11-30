@@ -104,12 +104,15 @@ public static partial class ForeverDbImporter
                 EntityKind.Zone => ZonePage(c, record),
                 EntityKind.Instance => InstancePage(c, record),
                 EntityKind.Spell => SpellPage(c, record),
+                EntityKind.Class => ClassPage(c, record),
+                EntityKind.Profession => ProfessionPage(c, record),
                 _ => null,
             };
             if (page is null) continue;
             page.Sections.RemoveAll(s => s.Rows.Count == 0 && string.IsNullOrEmpty(s.Note) && s.Tabs is not { Count: > 0 });
             pages.Add(page);
         }
+        pages.AddRange(DirectoryPages(c));
         return pages;
     }
 

@@ -16,17 +16,17 @@ public sealed class MapPanelViewModel : ObservableObject
     /// <summary>The size of the wiki's zone pictures; replaced by the real size once a picture loads.</summary>
     private const double DefaultWidth = 1002, DefaultHeight = 668;
 
-    private readonly MapLibrary _library;
+    private readonly MapImages _images;
     private bool _isOpen;
     private string _title = string.Empty;
     private string _status = string.Empty;
-    private BitmapImage? _image;
+    private BitmapSource? _image;
     private double _imageWidth = DefaultWidth, _imageHeight = DefaultHeight;
     private int _request;
 
-    public MapPanelViewModel(MapLibrary library)
+    public MapPanelViewModel(MapImages images)
     {
-        _library = library;
+        _images = images;
         CloseCommand = new RelayCommand(Close);
     }
 
@@ -51,7 +51,7 @@ public sealed class MapPanelViewModel : ObservableObject
         private set => SetProperty(ref _status, value);
     }
 
-    public BitmapImage? Image
+    public BitmapSource? Image
     {
         get => _image;
         private set
@@ -80,21 +80,43 @@ public sealed class MapPanelViewModel : ObservableObject
     public event EventHandler? Shown;
 
     /// <summary>Show the zone of the clicked place, with every place on the page in that zone.</summary>
-    public async void Show(PageViewModel page, PageRowLine clicked)
+    public void Show(PageViewModel page, RowVm clicked)
     {
         if (clicked.Row.Spot is not { } spot) return;
+        Show(page, spot.Map, clicked.Row.Spot.X, clicked.Row.Spot.Y, clicked.Text);
+    }
+
+    /// <summary>Show the page's own map (a zone's hubs, a dungeon's entrance) large.</summary>
+    public void ShowPageMap(PageViewModel page)
+    {
+        if (page.HeroMap is not { } hero) return;
+        var primary = hero.Markers.FirstOrDefault(m => m.Primary) ?? hero.Markers[0];
+        Show(page, hero.Map, primary.X, primary.Y, primary.Label);
+    }
+
+    private async void Show(PageViewModel page, int map, double selectedX, double selectedY, string selectedLabel)
+    {
         var request = ++_request;
-        var zone = ZoneMaps.For(spot.Map);
+        var zone = ZoneMaps.For(map);
         IsOpen = true;
         Title = zone?.Name ?? "Map";
 
+        // Every place on the page in this zone: the page map's points, then its rows', numbered in page order.
+        var places = new List<(double X, double Y, string Label, string Detail)>();
+        if (page.HeroMap is { } hero && hero.Map == map)
+            places.AddRange(hero.Markers.Select(m => (m.X, m.Y, m.Label, string.Empty)));
+        foreach (var row in page.AllRows())
+        {
+            if (row.Row.Spot is { } s && s.Map == map) places.Add((s.X, s.Y, row.Text, row.Where));
+        }
+
         Pins.Clear();
         var number = 0;
-        foreach (var line in page.Lines.OfType<PageRowLine>())
+        foreach (var (x, y, label, detail) in places)
         {
-            if (line.Row.Spot is not { } s || s.Map != spot.Map) continue;
-            if (Pins.Any(p => Math.Abs(p.X - s.X) < 0.05 && Math.Abs(p.Y - s.Y) < 0.05 && p.Label == line.Text)) continue;
-            Pins.Add(new MapPin(++number, s.X, s.Y, line.Text, line.Detail, ReferenceEquals(line, clicked)));
+            if (Pins.Any(p => Math.Abs(p.X - x) < 0.05 && Math.Abs(p.Y - y) < 0.05 && p.Label == label)) continue;
+            var selected = Math.Abs(x - selectedX) < 0.05 && Math.Abs(y - selectedY) < 0.05 && label == selectedLabel;
+            Pins.Add(new MapPin(++number, x, y, label, detail, selected));
         }
         PlacePins();
 
@@ -106,28 +128,21 @@ public sealed class MapPanelViewModel : ObservableObject
             return;
         }
 
-        var path = _library.Saved(spot.Map);
-        if (path is null)
+        if (_images.Library.Saved(map) is null)
         {
             Image = null;
             Status = "Downloading the map… (only the first time)";
-            path = await _library.GetAsync(spot.Map);
-            if (request != _request) return;
         }
-
-        if (path is null)
+        var image = await _images.GetAsync(map);
+        if (request != _request) return;
+        Image = image;
+        Status = image is null
+            ? "The map couldn't be downloaded. Check the internet connection; it's saved for offline use once it downloads."
+            : string.Empty;
+        if (image is not null)
         {
-            Status = "The map couldn't be downloaded. Check the internet connection; it's saved for offline use once it downloads.";
-            Shown?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        Image = Load(path);
-        Status = Image is null ? "The saved map picture couldn't be read." : string.Empty;
-        if (Image is not null)
-        {
-            ImageWidth = Image.PixelWidth;
-            ImageHeight = Image.PixelHeight;
+            ImageWidth = image.PixelWidth;
+            ImageHeight = image.PixelHeight;
             PlacePins();
         }
         Shown?.Invoke(this, EventArgs.Empty);
@@ -145,24 +160,6 @@ public sealed class MapPanelViewModel : ObservableObject
         foreach (var pin in Pins) pin.Place(ImageWidth, ImageHeight);
     }
 
-    private static BitmapImage? Load(string path)
-    {
-        try
-        {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;   // read now, so the file isn't kept open
-            image.UriSource = new Uri(path);
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-        catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
-        {
-            try { File.Delete(path); } catch (IOException) { }   // a broken file: download it again next time
-            return null;
-        }
-    }
 }
 
 /// <summary>A numbered pin on the map, at in-game coordinates (percent of the picture).</summary>

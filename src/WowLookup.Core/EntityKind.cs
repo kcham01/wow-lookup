@@ -11,6 +11,11 @@ public enum EntityKind
     Object = 6,
     Faction = 7,
     Instance = 8,
+    Class = 9,
+    Profession = 10,
+
+    /// <summary>A list to browse (all zones, all dungeons ...). Has a page but no search entry.</summary>
+    Directory = 11,
 }
 
 public static class EntityKindExtensions
@@ -26,6 +31,8 @@ public static class EntityKindExtensions
         EntityKind.Object => "Objects",
         EntityKind.Faction => "Factions",
         EntityKind.Instance => "Dungeons and raids",
+        EntityKind.Class => "Classes",
+        EntityKind.Profession => "Professions",
         _ => kind.ToString(),
     };
 
@@ -40,6 +47,8 @@ public static class EntityKindExtensions
         EntityKind.Spell => 5,
         EntityKind.Object => 6,
         EntityKind.Faction => 7,
+        EntityKind.Class => 8,
+        EntityKind.Profession => 9,
         _ => 99,
     };
 }

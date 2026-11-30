@@ -69,6 +69,8 @@ public static partial class ForeverDbImporter
         records.AddRange(BuildObjects(index));
         records.AddRange(BuildQuests(index));
         records.AddRange(BuildSpells(index));
+        records.AddRange(BuildClasses(index));
+        records.AddRange(BuildProfessions(index));
 
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report("Building pages");

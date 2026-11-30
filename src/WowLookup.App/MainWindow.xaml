@@ -4,10 +4,12 @@
         xmlns:local="clr-namespace:WowLookup.App"
         xmlns:vm="clr-namespace:WowLookup.App.ViewModels"
         Title="WoW Lookup"
-        Width="1280" Height="820" MinWidth="900" MinHeight="560"
+        Width="1440" Height="900" MinWidth="980" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
         FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
         PreviewMouseDown="Window_PreviewMouseDown">
 
     <Window.Resources>
@@ -15,7 +17,7 @@
         <local:BoolToVisibilityConverter x:Key="ShowWhenFalse" Invert="True" />
         <local:TextToVisibilityConverter x:Key="ShowWhenText" />
 
-        <!-- Results and section lists: a click or Enter opens the page -->
+        <!-- Results: a click or Enter opens the page -->
         <Style x:Key="OpenableItem" TargetType="ListBoxItem" BasedOn="{StaticResource ResultItem}">
             <EventSetter Event="MouseLeftButtonUp" Handler="OpenableItem_MouseLeftButtonUp" />
             <EventSetter Event="KeyDown" Handler="OpenableItem_KeyDown" />
@@ -24,97 +26,493 @@
         <DataTemplate x:Key="ResultTemplate" DataType="{x:Type vm:ResultRow}">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Name}" FontSize="14" />
-                    <TextBlock Text="  close match" Style="{StaticResource QuietText}" FontStyle="Italic"
-                               VerticalAlignment="Center"
+                    <TextBlock Text="{Binding Name}" FontSize="14.5" />
+                    <TextBlock Text="  close match" Style="{StaticResource QuietText}" FontStyle="Italic" VerticalAlignment="Center"
                                Visibility="{Binding IsTypoMatch, Converter={StaticResource ShowWhenTrue}}" />
                 </StackPanel>
-                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource QuietText}" TextWrapping="Wrap"
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
                            Visibility="{Binding HasSubtitle, Converter={StaticResource ShowWhenTrue}}" />
             </StackPanel>
         </DataTemplate>
 
-        <!-- The lines of a page -->
-        <DataTemplate DataType="{x:Type vm:PageTitleLine}">
-            <StackPanel Margin="0,0,0,14">
-                <TextBlock Text="{Binding KindLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,2" />
-                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource QuietText}" FontSize="13" TextWrapping="Wrap"
-                           Visibility="{Binding HasSubtitle, Converter={StaticResource ShowWhenTrue}}" />
-            </StackPanel>
-        </DataTemplate>
+        <!-- ============================================================ pieces shared by sections -->
 
-        <DataTemplate DataType="{x:Type vm:PageFactLine}">
-            <Grid Margin="0,1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="190" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Label}" Style="{StaticResource QuietText}" FontSize="13" TextWrapping="Wrap" Margin="0,0,12,0" />
-                <Button Grid.Column="1" Content="{Binding Value}" Style="{StaticResource LinkButton}" FontSize="13"
-                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                        CommandParameter="{Binding Link}"
-                        Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
-                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" TextWrapping="Wrap"
-                           Visibility="{Binding IsText, Converter={StaticResource ShowWhenTrue}}" />
-            </Grid>
-        </DataTemplate>
-
-        <DataTemplate DataType="{x:Type vm:PageSectionLine}">
-            <StackPanel Margin="0,22,0,6">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Count}" Style="{StaticResource QuietText}" FontSize="13" Margin="8,0,0,0"
-                               VerticalAlignment="Bottom" />
-                </StackPanel>
-                <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,2,0,0"
+        <!-- A section's heading: its title, a quiet word on the right, and a note under it -->
+        <DataTemplate x:Key="SectionHeader" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,0,0,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Aside}" Style="{StaticResource QuietText}" FontSize="12.5"
+                               VerticalAlignment="Bottom" Margin="12,0,0,2"
+                               Visibility="{Binding HasAside, Converter={StaticResource ShowWhenTrue}}" />
+                    <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="19"
                            Visibility="{Binding HasNote, Converter={StaticResource ShowWhenTrue}}" />
-                <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,6,0,0" />
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate DataType="{x:Type vm:PageRowLine}">
-            <Border x:Name="RowFrame" Padding="8,4" CornerRadius="4" Background="Transparent">
-                <Grid Margin="{Binding Indent}">
+        <!-- "Show all 17" under a long section -->
+        <DataTemplate x:Key="ShowAllButton" DataType="{x:Type vm:SectionVm}">
+            <Button Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}" Style="{StaticResource QuietButton}"
+                    Margin="0,8,0,0" Visibility="{Binding CanShowAll, Converter={StaticResource ShowWhenTrue}}" />
+        </DataTemplate>
+
+        <!-- A small pill: "New", a tag -->
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{StaticResource NewSoftBrush}" />
+        </Style>
+
+        <!-- The map pin at the end of a row with a place -->
+        <Style x:Key="PinButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTip" Value="Show on the map" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" CornerRadius="6" Padding="6,3" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="Glyph" Text="&#xE707;" Style="{StaticResource IconText}" FontSize="12" />
+                                <TextBlock x:Name="Coords" Text="{Binding Where}" FontSize="12" Margin="5,0,0,0"
+                                           Foreground="{StaticResource QuietTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Coords" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============================================================ rows -->
+
+        <!-- A plain row: name (and badge), its kind under it; detail, tag and map pin on the right -->
+        <DataTemplate x:Key="ListRow" DataType="{x:Type vm:RowVm}">
+            <Border x:Name="Shade" CornerRadius="8" Background="Transparent" Margin="{Binding Indent}">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="200" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button Content="{Binding Text}" Style="{StaticResource LinkButton}" FontSize="14"
+                    <Button Grid.ColumnSpan="2" Style="{StaticResource RowButton}" Padding="10,7" IsEnabled="{Binding IsLink}"
                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding Link}"
-                            Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
-                    <TextBlock Text="{Binding Text}" FontSize="14" TextWrapping="Wrap"
-                               Visibility="{Binding IsText, Converter={StaticResource ShowWhenTrue}}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="13" Margin="16,0,0,0" VerticalAlignment="Center"
-                               Visibility="{Binding HasPlainDetail, Converter={StaticResource ShowWhenTrue}}" />
-                    <Button Grid.Column="1" Content="{Binding Detail}" Style="{StaticResource LinkButton}" FontSize="13"
-                            Margin="16,0,0,0" VerticalAlignment="Center" ToolTip="Show on the map"
+                            CommandParameter="{Binding Link}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
+                                    <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                        <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11.5" VerticalAlignment="Center"
+                                           Margin="0,0,12,0" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource QuietText}" VerticalAlignment="Center" MinWidth="24" TextAlignment="Right"
+                                           Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                                <!-- room for the map pin, which sits on top so it works on rows that don't open a page -->
+                                <Border Width="96" Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button Grid.Column="1" Style="{StaticResource PinButton}" Margin="0,0,6,0" VerticalAlignment="Center" HorizontalAlignment="Right"
                             Command="{Binding DataContext.ShowOnMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="{Binding}"
                             Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}" />
-                    <TextBlock Grid.Column="2" Text="{Binding Tag}" Style="{StaticResource QuietText}" Margin="16,0,0,0"
-                               VerticalAlignment="Center" MinWidth="110" TextAlignment="Right"
-                               Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Highlight}" Value="True">
-                    <Setter TargetName="RowFrame" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                    <Setter TargetName="Shade" Property="Background" Value="{StaticResource AccentSoftBrush}" />
                 </DataTrigger>
-                <Trigger SourceName="RowFrame" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="RowFrame" Property="Background" Value="{StaticResource PanelBrush}" />
-                </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <DataTemplate DataType="{x:Type vm:PageNoteLine}">
-            <TextBlock Text="{Binding Text}" Style="{StaticResource QuietText}" FontSize="13" Margin="0,22,0,0" />
+        <!-- An item: a framed icon in its quality colour, name and kind, then the drop chance as a bar -->
+        <DataTemplate x:Key="LootRow" DataType="{x:Type vm:RowVm}">
+            <Button Style="{StaticResource RowButton}" Padding="8,6" IsEnabled="{Binding IsLink}"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding Link}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="36" Height="36" CornerRadius="8" BorderThickness="1.5" VerticalAlignment="Center"
+                            BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}">
+                        <TextBlock Text="{Binding IconLetter}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Foreground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
+                            <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="64">
+                        <TextBlock Text="{Binding Detail}" FontSize="13" HorizontalAlignment="Right"
+                                   Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                        <Grid Width="60" Height="4" HorizontalAlignment="Right" Margin="0,5,0,0"
+                              Visibility="{Binding HasChance, Converter={StaticResource ShowWhenTrue}}">
+                            <Border CornerRadius="2" Background="{StaticResource RaisedBrush}" />
+                            <Border CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Width="{Binding ChanceWidth}" />
+                        </Grid>
+                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0,4,0,0"
+                                   Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <!-- A step card: number, what to do, who or what, where, and a small map of the spot -->
+        <DataTemplate x:Key="StepRow" DataType="{x:Type vm:RowVm}">
+            <Border x:Name="Card" Background="{StaticResource CardBrush}" CornerRadius="12" Padding="16,14" Margin="0,0,0,10"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="30" Height="30" VerticalAlignment="Top" Margin="0,2,14,0">
+                        <Ellipse x:Name="Circle" Stroke="{StaticResource StrongBorderBrush}" StrokeThickness="1.5" Fill="{StaticResource RaisedBrush}" />
+                        <TextBlock x:Name="Number" Text="{Binding NumberText}" FontSize="13" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StepLabel}" Style="{StaticResource LabelText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <Button Content="{Binding Text}" Style="{StaticResource LinkButton}" FontSize="17" FontWeight="SemiBold"
+                                    Foreground="{Binding Foreground}"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding Link}"
+                                    Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
+                            <TextBlock Text="{Binding Text}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{Binding Foreground}"
+                                       Visibility="{Binding IsLink, Converter={StaticResource ShowWhenFalse}}" />
+                            <TextBlock Text="{Binding Detail}" FontSize="15" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
+                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                                       Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11.5" Margin="0,4,0,0"
+                                   Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Open the map"
+                            Command="{Binding DataContext.ShowOnMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"
+                            Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Frame" Width="168" Height="112" CornerRadius="8" BorderThickness="1"
+                                        BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource RaisedBrush}">
+                                    <Grid>
+                                        <Grid.Clip>
+                                            <RectangleGeometry Rect="0,0,166,110" RadiusX="7" RadiusY="7" />
+                                        </Grid.Clip>
+                                        <Image Source="{Binding MiniMap}" Stretch="Fill" />
+                                        <Canvas>
+                                            <Ellipse Width="12" Height="12" Canvas.Left="{Binding DotLeft}" Canvas.Top="{Binding DotTop}"
+                                                     Fill="{StaticResource AccentBrush}" Stroke="#FF0A0B0E" StrokeThickness="2"
+                                                     Visibility="{Binding HasMiniMap, Converter={StaticResource ShowWhenTrue}}" />
+                                        </Canvas>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Visibility="{Binding HasMiniMap, Converter={StaticResource ShowWhenFalse}}">
+                                            <TextBlock Text="&#xE707;" Style="{StaticResource IconText}" />
+                                            <TextBlock Text="{Binding Where}" Style="{StaticResource QuietText}" FontSize="12" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Border x:Name="Hint" Background="#CC0A0B0E" CornerRadius="5" Padding="6,2" Margin="6"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">
+                                            <TextBlock Text="Open map" FontSize="11" Foreground="{StaticResource AccentBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                                        <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                    <Setter TargetName="Circle" Property="Fill" Value="{StaticResource AccentBrush}" />
+                    <Setter TargetName="Circle" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                    <Setter TargetName="Number" Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A part of a chain: a dot on a line, lit for this page -->
+        <DataTemplate x:Key="ProgressRow" DataType="{x:Type vm:RowVm}">
+            <Grid Margin="{Binding Indent}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Rectangle x:Name="LineUp" Width="2" Fill="{StaticResource StrongBorderBrush}" HorizontalAlignment="Center" />
+                    <Rectangle x:Name="LineDown" Grid.Row="1" Width="2" Fill="{StaticResource StrongBorderBrush}" HorizontalAlignment="Center" />
+                    <Grid Grid.RowSpan="2" Width="26" Height="26" VerticalAlignment="Center">
+                        <Ellipse x:Name="Dot" Fill="{StaticResource CardBrush}" Stroke="{StaticResource StrongBorderBrush}" StrokeThickness="1.5" />
+                        <TextBlock x:Name="Number" Text="{Binding NumberText}" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource QuietTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+                <Button Grid.Column="1" Style="{StaticResource RowButton}" Padding="10,8" IsEnabled="{Binding IsLink}" Margin="4,1,0,1"
+                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding Link}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="Name" Text="{Binding Text}" FontSize="14.5" TextWrapping="Wrap" />
+                                <Border x:Name="Here" Style="{StaticResource Badge}" Background="{StaticResource AccentSoftBrush}" Visibility="Collapsed">
+                                    <TextBlock Text="You are here" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11.5"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="200" TextWrapping="Wrap" TextAlignment="Right"
+                                   Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
+                    </Grid>
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                    <Setter TargetName="LineUp" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsLast}" Value="True">
+                    <Setter TargetName="LineDown" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Highlight}" Value="True">
+                    <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
+                    <Setter TargetName="Dot" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                    <Setter TargetName="Number" Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                    <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Here" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A compact row for the side column -->
+        <DataTemplate x:Key="SideRow" DataType="{x:Type vm:RowVm}">
+            <Grid Margin="-8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.ColumnSpan="2" Style="{StaticResource RowButton}" Padding="8,5" IsEnabled="{Binding IsLink}"
+                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding Link}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text}" FontSize="13.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12" TextWrapping="Wrap"
+                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,1,0,0">
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12.5"
+                                       Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                            <Border Width="26" Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Grid.Column="1" Margin="0,4,4,0" VerticalAlignment="Top" HorizontalAlignment="Right" Cursor="Hand" ToolTip="Show on the map"
+                        Command="{Binding DataContext.ShowOnMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" CornerRadius="5" Padding="4,2" Background="Transparent">
+                                <TextBlock x:Name="Glyph" Text="&#xE707;" Style="{StaticResource IconText}" FontSize="12" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                    <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============================================================ sections -->
+
+        <local:SectionTemplateSelector x:Key="SectionSelector" />
+
+        <DataTemplate x:Key="ListSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource ListRow}" Margin="-10,0" Focusable="False" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ShowAllButton}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="LootSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource LootRow}" Margin="-8,0" Focusable="False" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ShowAllButton}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StepsSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource StepRow}" Focusable="False" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ProgressSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource ProgressRow}" Focusable="False" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ShowAllButton}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ChipsSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,24,0,0">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource LabelText}" FontSize="12" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Visibility="{Binding HasNote, Converter={StaticResource ShowWhenTrue}}" />
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:RowVm}">
+                            <Border CornerRadius="14" Padding="11,4" Margin="0,0,6,6" Background="{StaticResource CardBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Text}" FontSize="12.5" />
+                                    <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource FaintTextBrush}" Margin="6,0,0,0"
+                                               VerticalAlignment="Center" Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SideSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,24,0,0">
+                <DockPanel Margin="0,0,0,6">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Aside}" Style="{StaticResource QuietText}" FontSize="12"
+                               Visibility="{Binding HasAside, Converter={StaticResource ShowWhenTrue}}" />
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource LabelText}" FontSize="12" />
+                </DockPanel>
+                <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Visibility="{Binding HasNote, Converter={StaticResource ShowWhenTrue}}" />
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource SideRow}" Focusable="False" />
+                <Button Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}" Style="{StaticResource LinkButton}"
+                        Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,6,0,0"
+                        Visibility="{Binding CanShowAll, Converter={StaticResource ShowWhenTrue}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Tabs: a pill per boss, then the chosen boss's loot -->
+        <DataTemplate x:Key="TabsSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TabVm}">
+                            <RadioButton Style="{StaticResource TabPill}" IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="22" Height="22">
+                                        <Ellipse x:Name="Dot" Fill="{StaticResource RaisedBrush}" />
+                                        <TextBlock x:Name="Number" Text="{Binding Number}" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource QuietTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </StackPanel>
+                            </RadioButton>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="Number" Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ContentControl Content="{Binding SelectedTab}" Focusable="False" Margin="0,14,0,0">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate DataType="{x:Type vm:TabVm}">
+                            <Border Background="{StaticResource CardBrush}" CornerRadius="14" Padding="20,18,20,20"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                <StackPanel>
+                                    <Button Content="{Binding Title}" Style="{StaticResource LinkButton}" FontFamily="{StaticResource DisplayFont}"
+                                            FontSize="22" FontWeight="SemiBold"
+                                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding Link}"
+                                            Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
+                                    <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold"
+                                               Visibility="{Binding IsLink, Converter={StaticResource ShowWhenFalse}}" />
+                                    <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" Margin="0,4,0,0" />
+                                    <ItemsControl ItemsSource="{Binding Sections}" ItemTemplateSelector="{StaticResource SectionSelector}"
+                                                  Focusable="False" Margin="0,-10,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </StackPanel>
         </DataTemplate>
     </Window.Resources>
 
     <Window.InputBindings>
+        <KeyBinding Key="K" Modifiers="Control" Command="{x:Static local:MainWindow.FocusSearchCommand}" />
         <KeyBinding Key="F" Modifiers="Control" Command="{x:Static local:MainWindow.FocusSearchCommand}" />
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}" />
         <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding ForwardCommand}" />
@@ -126,91 +524,249 @@
         <CommandBinding Command="{x:Static local:MainWindow.FocusSearchCommand}" Executed="FocusSearch_Executed" />
     </Window.CommandBindings>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="64" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="28" />
-        </Grid.RowDefinitions>
+    <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="76" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Top bar: app name, back and forward, and the search box that searches everything -->
-        <Border Grid.Row="0" Grid.ColumnSpan="2"
-                Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-            <Grid Margin="20,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="200" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="WoW Lookup" FontSize="17" FontWeight="SemiBold"
-                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <Button Content="‹" Style="{StaticResource NavButton}" Command="{Binding BackCommand}" Margin="0,0,6,0"
-                            ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back" />
-                    <Button Content="›" Style="{StaticResource NavButton}" Command="{Binding ForwardCommand}"
-                            ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward" />
+        <!-- ============================================================ the icon rail -->
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Width="40" Height="40" CornerRadius="11" Margin="0,16,0,18"
+                        Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentLineBrush}" BorderThickness="1"
+                        ToolTip="WoW Lookup">
+                    <TextBlock Text="W" FontFamily="{StaticResource DisplayFont}" FontSize="19" FontWeight="Bold"
+                               Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel>
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Home" Glyph="&#xE80F;"
+                                      IsActive="{Binding IsHomeRail}" Command="{Binding GoHomeCommand}" ToolTip="Home" />
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Zones" Glyph="&#xE909;"
+                                      IsActive="{Binding IsZonesRail}" Command="{Binding BrowseCommand}" CommandParameter="Zones"
+                                      ToolTip="Zones: quests by hub, rare spawns, dungeons" />
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Dungeons" Glyph="&#xEA18;"
+                                      IsActive="{Binding IsDungeonsRail}" Command="{Binding BrowseCommand}" CommandParameter="Dungeons"
+                                      ToolTip="Dungeons and raids: bosses and their loot" />
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Classes" Glyph="&#xE716;"
+                                      IsActive="{Binding IsClassesRail}" Command="{Binding BrowseCommand}" CommandParameter="Classes"
+                                      ToolTip="Classes: spells by level, class quests, gear" />
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Crafting" Glyph="&#xE90F;"
+                                      IsActive="{Binding IsProfessionsRail}" Command="{Binding BrowseCommand}" CommandParameter="Professions"
+                                      ToolTip="Professions: every recipe by skill" />
                 </StackPanel>
+            </DockPanel>
+        </Border>
 
-                <Grid Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left" MinWidth="420">
-                    <TextBox x:Name="SearchBox"
-                             Style="{StaticResource SearchBox}"
-                             Height="38"
-                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewKeyDown="SearchBox_PreviewKeyDown"
-                             PreviewMouseLeftButtonDown="SearchBox_PreviewMouseLeftButtonDown"
-                             AutomationProperties.Name="Search" />
-                    <TextBlock Text="Search items, NPCs, quests, zones, spells…  (Ctrl+F)"
-                               Style="{StaticResource QuietText}" FontSize="15"
-                               Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                               Visibility="{Binding HasQuery, Converter={StaticResource ShowWhenFalse}}" />
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="68" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ============================================================ the header -->
+            <Border Grid.ColumnSpan="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="24,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="&#xE72B;" Style="{StaticResource NavButton}" Command="{Binding BackCommand}" Margin="0,0,6,0"
+                                ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back" />
+                        <Button Content="&#xE72A;" Style="{StaticResource NavButton}" Command="{Binding ForwardCommand}"
+                                ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward" />
+                    </StackPanel>
+
+                    <!-- Where you are: "Westfall / The Defias Brotherhood" -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,18,0"
+                                Visibility="{Binding IsPageView, Converter={StaticResource ShowWhenTrue}}">
+                        <Button Content="{Binding CurrentPage.Breadcrumb}" Style="{StaticResource LinkButton}" FontSize="13.5"
+                                Foreground="{StaticResource QuietTextBrush}"
+                                Command="{Binding OpenCommand}" CommandParameter="{Binding CurrentPage.BreadcrumbLink}"
+                                Visibility="{Binding CurrentPage.HasBreadcrumbLink, Converter={StaticResource ShowWhenTrue}}" />
+                        <TextBlock Text="{Binding CurrentPage.Breadcrumb}" FontSize="13.5" Foreground="{StaticResource QuietTextBrush}"
+                                   Visibility="{Binding CurrentPage.HasBreadcrumbLink, Converter={StaticResource ShowWhenFalse}}" />
+                        <TextBlock Text="  /  " FontSize="13.5" Foreground="{StaticResource FaintTextBrush}"
+                                   Visibility="{Binding CurrentPage.Breadcrumb, Converter={StaticResource ShowWhenText}}" />
+                        <TextBlock Text="{Binding CurrentPage.Title}" FontSize="13.5" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                    </StackPanel>
+
+                    <!-- Search anything -->
+                    <Grid Grid.Column="2" Width="400" VerticalAlignment="Center">
+                        <TextBox x:Name="SearchBox"
+                                 Style="{StaticResource SearchBox}"
+                                 Height="40"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 PreviewKeyDown="SearchBox_PreviewKeyDown"
+                                 PreviewMouseLeftButtonDown="SearchBox_PreviewMouseLeftButtonDown"
+                                 AutomationProperties.Name="Search" />
+                        <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="14" HorizontalAlignment="Left" Margin="14,0,0,0"
+                                   IsHitTestVisible="False" />
+                        <TextBlock Text="Search anything" Style="{StaticResource QuietText}" FontSize="14"
+                                   Margin="40,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding HasQuery, Converter={StaticResource ShowWhenFalse}}" />
+                        <Border HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" CornerRadius="5" Padding="6,2"
+                                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                IsHitTestVisible="False">
+                            <TextBlock Text="Ctrl K" FontSize="11" Foreground="{StaticResource FaintTextBrush}" />
+                        </Border>
+                    </Grid>
                 </Grid>
-            </Grid>
-        </Border>
+            </Border>
 
-        <!-- Sidebar -->
-        <Border Grid.Row="1" Grid.Column="0"
-                Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-            <ListBox x:Name="SidebarList"
-                     Style="{StaticResource PlainList}"
-                     ItemContainerStyle="{StaticResource SidebarItem}"
-                     ItemsSource="{Binding Sections}"
-                     SelectedItem="{Binding SelectedSection}"
-                     PreviewMouseLeftButtonUp="SidebarList_PreviewMouseLeftButtonUp"
-                     Padding="0,12,0,0"
-                     AutomationProperties.Name="Sections" />
-        </Border>
+            <!-- ============================================================ home -->
+            <ScrollViewer Grid.Row="1" Visibility="{Binding IsHomeView, Converter={StaticResource ShowWhenTrue}}"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel MaxWidth="900" Margin="40,44,40,40">
+                    <TextBlock Text="WoW Lookup" FontFamily="{StaticResource DisplayFont}" FontSize="40" FontWeight="Bold" />
+                    <TextBlock Style="{StaticResource QuietText}" FontSize="17" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="26"
+                               Text="WoW Forever's zones, quests, dungeons, classes and recipes, on your PC. Press Ctrl K to search for anything, or start from one of these." />
 
-        <!-- Main area -->
-        <Grid Grid.Row="1" Grid.Column="1">
+                    <UniformGrid Columns="2" Margin="-6,26,-6,0">
+                        <UniformGrid.Resources>
+                            <Style x:Key="BrowseCard" TargetType="Button">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Margin" Value="6" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Frame" Background="{StaticResource CardBrush}" CornerRadius="14" Padding="20,18"
+                                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                                                    <Setter TargetName="Frame" Property="Background" Value="{StaticResource RaisedBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Button Style="{StaticResource BrowseCard}" Command="{Binding BrowseCommand}" CommandParameter="Zones">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE909;" Style="{StaticResource IconText}" FontSize="22"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Zones" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ZonesCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Quests by hub on the zone map, rare spawns and dungeons." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Style="{StaticResource BrowseCard}" Command="{Binding BrowseCommand}" CommandParameter="Dungeons">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xEA18;" Style="{StaticResource IconText}" FontSize="22"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Dungeons and raids" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding DungeonsCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Every boss in order, what it drops and how often players saw it." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Style="{StaticResource BrowseCard}" Command="{Binding BrowseCommand}" CommandParameter="Classes">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE716;" Style="{StaticResource IconText}" FontSize="22"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Classes" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ClassesCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Spells by level, class quests, and the armor and weapons each can use." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Style="{StaticResource BrowseCard}" Command="{Binding BrowseCommand}" CommandParameter="Professions">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE90F;" Style="{StaticResource IconText}" FontSize="22"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Professions" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ProfessionsCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Every recipe by skill: what it makes, what it needs, where to learn it." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                    </UniformGrid>
 
-            <!-- Search results, grouped by kind -->
-            <DockPanel Margin="28,20,28,0" Visibility="{Binding IsResultsView, Converter={StaticResource ShowWhenTrue}}">
-                <TextBlock DockPanel.Dock="Top" Text="{Binding ResultSummary}"
-                           Style="{StaticResource QuietText}" Margin="12,0,0,10" />
+                    <!-- Game data: where it comes from, and importing it -->
+                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" Margin="0,24,0,0"
+                            BorderThickness="1" CornerRadius="14" Padding="20,18" DataContext="{Binding Import}">
+                        <StackPanel>
+                            <TextBlock Text="Game data" Style="{StaticResource LabelText}" FontSize="12" Margin="0,0,0,8" />
 
+                            <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,0,0,10">
+                                <TextBlock Text="{Binding BusyText}" FontSize="14" Margin="0,0,0,8" />
+                                <ProgressBar IsIndeterminate="True" Height="4" Foreground="{StaticResource AccentBrush}"
+                                             Background="{StaticResource RaisedBrush}" BorderThickness="0" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding InfoText}" FontSize="13.5" TextWrapping="Wrap" Margin="0,0,0,8" LineHeight="20" />
+
+                            <TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,10"
+                                       Foreground="{StaticResource WarningBrush}"
+                                       Visibility="{Binding HasProblem, Converter={StaticResource ShowWhenTrue}}" />
+
+                            <Expander Foreground="{StaticResource QuietTextBrush}" Margin="0,0,0,12"
+                                      Visibility="{Binding ChecksText, Converter={StaticResource ShowWhenText}}">
+                                <Expander.Header>
+                                    <TextBlock Text="What the import checked" Style="{StaticResource QuietText}" />
+                                </Expander.Header>
+                                <TextBlock Text="{Binding ChecksText}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="22,6,0,0" />
+                            </Expander>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Import again" Command="{Binding ImportAgainCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" />
+                                <Button Content="Choose ForeverDB folder…" Command="{Binding ChooseFolderCommand}" Style="{StaticResource QuietButton}" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding DataContext.MapsText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                            <TextBlock Text="{Binding DataContext.StatusText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                            <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,6,0,0">
+                                <Run Text="The app reads the ForeverDB addon from your WoW AddOns folder and imports it again by itself whenever the CurseForge app updates it. " />
+                                <Run Text="{Binding StorageText, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource QuietText}" FontSize="12" Margin="0,18,0,0">
+                        <Hyperlink NavigateUri="https://foreverdb.net" RequestNavigate="Hyperlink_RequestNavigate"
+                                   Foreground="{StaticResource FaintTextBrush}">
+                            <Run Text="{Binding DataCredit, Mode=OneWay}" />
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ============================================================ search results -->
+            <DockPanel Grid.Row="1" Margin="40,24,40,0" Visibility="{Binding IsResultsView, Converter={StaticResource ShowWhenTrue}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding ResultSummary}" Style="{StaticResource QuietText}" Margin="14,0,0,10" />
                 <ListBox x:Name="ResultsList"
                          Style="{StaticResource PlainList}"
                          ItemContainerStyle="{StaticResource OpenableItem}"
                          ItemTemplate="{StaticResource ResultTemplate}"
                          ItemsSource="{Binding ResultsView}"
+                         MaxWidth="900" HorizontalAlignment="Left"
                          AutomationProperties.Name="Search results">
                     <ListBox.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="12,14,0,4">
-                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource AccentBrush}" />
-                                        <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}"
-                                                   Style="{StaticResource QuietText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="14,16,0,4">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource LabelText}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="{Binding ItemCount, StringFormat='  {0}'}" Style="{StaticResource LabelText}" FontSize="12" />
                                     </StackPanel>
                                 </DataTemplate>
                             </GroupStyle.HeaderTemplate>
@@ -219,54 +775,201 @@
                 </ListBox>
             </DockPanel>
 
-            <!-- A page, with the map beside it once a place on the page is clicked -->
-            <Grid Visibility="{Binding IsPageView, Converter={StaticResource ShowWhenTrue}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            <!-- ============================================================ a page -->
+            <ScrollViewer x:Name="PageScroll" Grid.Row="1" Focusable="False"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsPageView, Converter={StaticResource ShowWhenTrue}}">
+                <Grid DataContext="{Binding CurrentPage}" MaxWidth="1080" Margin="44,30,44,48" HorizontalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="700" />
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="280" />
+                    </Grid.ColumnDefinitions>
 
-            <!-- One virtualised list of lines, so long pages stay quick -->
-            <ItemsControl x:Name="PageLines"
-                          ItemsSource="{Binding CurrentPage.Lines}"
-                          VirtualizingPanel.IsVirtualizing="True"
-                          VirtualizingPanel.VirtualizationMode="Recycling"
-                          VirtualizingPanel.ScrollUnit="Pixel"
-                          ScrollViewer.CanContentScroll="True"
-                          Focusable="False"
-                          AutomationProperties.Name="Page">
-                <ItemsControl.Template>
-                    <ControlTemplate TargetType="ItemsControl">
-                        <ScrollViewer x:Name="PageScroll" Focusable="False" CanContentScroll="True"
-                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                                      Padding="28,20,28,28">
-                            <ItemsPresenter />
-                        </ScrollViewer>
-                    </ControlTemplate>
-                </ItemsControl.Template>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel MaxWidth="980" HorizontalAlignment="Left" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
+                    <StackPanel>
+                        <!-- Tags -->
+                        <ItemsControl ItemsSource="{Binding Tags}" Focusable="False" Margin="0,0,0,12"
+                                      Visibility="{Binding HasTags, Converter={StaticResource ShowWhenTrue}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:TagVm}">
+                                    <Border x:Name="Pill" CornerRadius="6" Padding="9,3" Margin="0,0,6,6" Background="{Binding Background}"
+                                            BorderThickness="0">
+                                        <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding Foreground}" />
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Background}" Value="{x:Null}">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource CardBrush}" />
+                                            <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                                            <Setter TargetName="Pill" Property="BorderThickness" Value="1" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-            <!-- The map: hidden until a place is clicked -->
-            <Border x:Name="MapPanel" Grid.Column="1" DataContext="{Binding Map}"
+                        <!-- Title, with the item's icon -->
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="58" Height="58" CornerRadius="12" BorderThickness="2" Margin="0,2,18,0"
+                                    VerticalAlignment="Top" BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}"
+                                    Visibility="{Binding ShowIcon, Converter={StaticResource ShowWhenTrue}}">
+                                <TextBlock Text="{Binding IconLetter}" FontSize="24" FontWeight="Bold" Foreground="{Binding TitleBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="38" FontWeight="Bold"
+                                       Foreground="{Binding TitleBrush}" TextWrapping="Wrap" LineHeight="46" />
+                        </DockPanel>
+
+                        <!-- The one sentence that answers the page's question -->
+                        <TextBlock local:SummaryText.Pieces="{Binding Summary}" FontSize="17" LineHeight="27" TextWrapping="Wrap"
+                                   Foreground="#FFC6CAD2" Margin="0,12,0,0"
+                                   Visibility="{Binding HasSummary, Converter={StaticResource ShowWhenTrue}}" />
+
+                        <!-- Big numbers -->
+                        <ItemsControl ItemsSource="{Binding Stats}" Focusable="False" Margin="0,22,0,0"
+                                      Visibility="{Binding HasStats, Converter={StaticResource ShowWhenTrue}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:StatVm}">
+                                    <Border Background="{StaticResource CardBrush}" CornerRadius="12" Padding="16,11" Margin="0,0,8,8" MinWidth="118"
+                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource LabelText}" />
+                                            <TextBlock Text="{Binding Value}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding Foreground}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- The page's map: a zone's hubs, a dungeon's entrance -->
+                        <Button Margin="0,22,0,0" Cursor="Hand" ToolTip="Open the map"
+                                Command="{Binding DataContext.ShowPageMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                Visibility="{Binding HasHeroMap, Converter={StaticResource ShowWhenTrue}}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Frame" CornerRadius="14" BorderThickness="1" BorderBrush="{StaticResource BorderBrush}"
+                                            Background="{StaticResource CardBrush}" Padding="1">
+                                        <Grid DataContext="{Binding HeroMap}">
+                                            <Viewbox Stretch="Uniform">
+                                                <Grid Width="1000" Height="667">
+                                                    <Image Source="{Binding Image}" Stretch="Fill" Opacity="0.92" />
+                                                    <TextBlock Text="Loading the map…" Style="{StaticResource QuietText}" FontSize="22"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding HasImage, Converter={StaticResource ShowWhenFalse}}" />
+                                                    <ItemsControl ItemsSource="{Binding Markers}" Focusable="False">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemContainerStyle>
+                                                            <Style TargetType="ContentPresenter">
+                                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                            </Style>
+                                                        </ItemsControl.ItemContainerStyle>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="{x:Type vm:MarkerVm}">
+                                                                <Canvas>
+                                                                    <Ellipse x:Name="Dot" Width="22" Height="22" Canvas.Left="-11" Canvas.Top="-11"
+                                                                             Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="3" />
+                                                                    <Border x:Name="Label" Canvas.Left="16" Canvas.Top="-17" CornerRadius="7" Padding="10,4"
+                                                                            Background="#E60A0B0E" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                                                        <TextBlock Text="{Binding Label}" FontSize="19" FontWeight="SemiBold" />
+                                                                    </Border>
+                                                                </Canvas>
+                                                                <DataTemplate.Triggers>
+                                                                    <DataTrigger Binding="{Binding Primary}" Value="True">
+                                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                                                        <Setter TargetName="Dot" Property="Width" Value="28" />
+                                                                        <Setter TargetName="Dot" Property="Height" Value="28" />
+                                                                        <Setter TargetName="Dot" Property="Canvas.Left" Value="-14" />
+                                                                        <Setter TargetName="Dot" Property="Canvas.Top" Value="-14" />
+                                                                        <Setter TargetName="Label" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                                                                    </DataTrigger>
+                                                                </DataTemplate.Triggers>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Grid>
+                                            </Viewbox>
+                                            <Border x:Name="Hint" Background="#CC0A0B0E" CornerRadius="7" Padding="10,5" Margin="12"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">
+                                                <TextBlock Text="Open the map" FontSize="12.5" Foreground="{StaticResource AccentBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                                            <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
+                        <!-- The sections -->
+                        <ItemsControl ItemsSource="{Binding MainSections}" ItemTemplateSelector="{StaticResource SectionSelector}" Focusable="False" />
+
+                        <TextBlock Text="ForeverDB has nothing more about this yet." Style="{StaticResource QuietText}" Margin="0,30,0,0"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+
+                    <!-- The column beside the page: short facts, then hubs, quests, who can use it -->
+                    <StackPanel Grid.Column="2" Margin="0,4,0,0">
+                        <Border Background="{StaticResource CardBrush}" CornerRadius="14" Padding="18,16,18,8"
+                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                Visibility="{Binding HasFacts, Converter={StaticResource ShowWhenTrue}}">
+                            <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:FactVm}">
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource LabelText}" />
+                                            <Button Content="{Binding Value}" Style="{StaticResource LinkButton}" FontSize="13.5" Margin="0,2,0,0"
+                                                    Foreground="{StaticResource AccentBrush}"
+                                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding Link}"
+                                                    Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
+                                            <TextBlock Text="{Binding Value}" FontSize="13.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding IsText, Converter={StaticResource ShowWhenTrue}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding SideSections}" ItemTemplateSelector="{StaticResource SectionSelector}" Focusable="False" />
+
+                        <TextBlock Style="{StaticResource QuietText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,28,0,0">
+                            <Hyperlink NavigateUri="https://foreverdb.net" RequestNavigate="Hyperlink_RequestNavigate"
+                                       Foreground="{StaticResource FaintTextBrush}">
+                                <Run Text="{Binding DataContext.DataCredit, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- ============================================================ the map, beside whatever is open -->
+            <Border x:Name="MapPanel" Grid.Row="1" Grid.Column="1" DataContext="{Binding Map}"
                     Visibility="{Binding IsOpen, Converter={StaticResource ShowWhenTrue}}"
                     Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
-                <DockPanel Margin="14,12,14,14">
-                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <Button Content="✕" Style="{StaticResource NavButton}" Width="32" Height="32" HorizontalAlignment="Right"
+                <DockPanel Margin="18,16,18,16">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Content="&#xE711;" Style="{StaticResource NavButton}" HorizontalAlignment="Right"
                                 Command="{Binding CloseCommand}" ToolTip="Close the map" AutomationProperties.Name="Close the map" />
                     </Grid>
 
-                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource QuietText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource QuietText}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
                                Text="Wheel to zoom, drag to move, double-click to see the whole zone. Map: Warcraft Wiki." />
 
                     <!-- The places on the map, numbered like the pins -->
-                    <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Pins}" Margin="0,10,0,0" MaxHeight="180">
+                    <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Pins}" Margin="0,12,0,0" MaxHeight="180" Focusable="False">
                         <ItemsControl.Template>
                             <ControlTemplate TargetType="ItemsControl">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter /></ScrollViewer>
@@ -274,7 +977,7 @@
                         </ItemsControl.Template>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:MapPin}">
-                                <TextBlock x:Name="Line" FontSize="13" TextWrapping="Wrap" Margin="0,1">
+                                <TextBlock x:Name="Line" FontSize="13" TextWrapping="Wrap" Margin="0,2">
                                     <Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
                                     <Run Text="  " /><Run Text="{Binding Label, Mode=OneWay}" />
                                     <Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{StaticResource QuietTextBrush}" />
@@ -288,7 +991,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Border x:Name="MapFrame" ClipToBounds="True" Background="{StaticResource WindowBrush}" CornerRadius="6"
+                    <Border x:Name="MapFrame" ClipToBounds="True" Background="{StaticResource WindowBrush}" CornerRadius="10"
                             Cursor="SizeAll"
                             MouseWheel="MapFrame_MouseWheel"
                             MouseLeftButtonDown="MapFrame_MouseLeftButtonDown"
@@ -304,7 +1007,7 @@
                                 </Viewbox.RenderTransform>
                                 <Grid Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
                                     <Image Source="{Binding Image}" Stretch="Fill" />
-                                    <ItemsControl ItemsSource="{Binding Pins}">
+                                    <ItemsControl ItemsSource="{Binding Pins}" Focusable="False">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
@@ -326,14 +1029,13 @@
                                                         <ScaleTransform ScaleX="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         ScaleY="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}" />
                                                     </Grid.RenderTransform>
-                                                    <Ellipse x:Name="Dot" Fill="{StaticResource AccentBrush}" Stroke="#FF14161A" StrokeThickness="2" />
-                                                    <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF14161A"
+                                                    <Ellipse x:Name="Dot" Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="2" />
+                                                    <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF0A0B0E"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Grid>
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter TargetName="Dot" Property="Fill" Value="#FFE8584C" />
-                                                        <Setter TargetName="Dot" Property="Stroke" Value="White" />
+                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
@@ -348,95 +1050,6 @@
                     </Border>
                 </DockPanel>
             </Border>
-            </Grid>
-
-            <!-- A sidebar section -->
-            <ScrollViewer Visibility="{Binding IsSectionView, Converter={StaticResource ShowWhenTrue}}"
-                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                          Padding="28,20,28,20"
-                          CanContentScroll="False">
-                <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-                    <TextBlock Text="{Binding SelectedSection}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,10" />
-
-                    <TextBlock Text="{Binding SectionIntro}" TextWrapping="Wrap" FontSize="14" Margin="0,0,0,16"
-                               Visibility="{Binding SectionIntro, Converter={StaticResource ShowWhenText}}" />
-
-                    <TextBlock Visibility="{Binding IsHome, Converter={StaticResource ShowWhenTrue}}"
-                               TextWrapping="Wrap" FontSize="14" Margin="0,0,0,20"
-                               Text="Search for anything in the box above, or pick a zone or dungeon on the left. Click any name on a page to open it; Alt+Left goes back." />
-
-                    <!-- All zones, or all dungeons and raids -->
-                    <ListBox x:Name="SectionListBox"
-                             Style="{StaticResource PlainList}"
-                             ItemContainerStyle="{StaticResource OpenableItem}"
-                             ItemTemplate="{StaticResource ResultTemplate}"
-                             ItemsSource="{Binding SectionList}"
-                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             Visibility="{Binding HasSectionList, Converter={StaticResource ShowWhenTrue}}"
-                             AutomationProperties.Name="Section list" />
-
-                    <!-- Game data: where it comes from, and importing it -->
-                    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="18,16" DataContext="{Binding Import}"
-                            Visibility="{Binding DataContext.IsHome, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowWhenTrue}}">
-                        <StackPanel>
-                            <TextBlock Text="Game data" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
-
-                            <!-- Importing -->
-                            <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,0,0,10">
-                                <TextBlock Text="{Binding BusyText}" FontSize="14" Margin="0,0,0,8" />
-                                <ProgressBar IsIndeterminate="True" Height="4" Foreground="{StaticResource AccentBrush}"
-                                             Background="{StaticResource RaisedBrush}" BorderThickness="0" />
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding InfoText}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,0,0,8" />
-
-                            <TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,10"
-                                       Foreground="{StaticResource WarningBrush}"
-                                       Visibility="{Binding HasProblem, Converter={StaticResource ShowWhenTrue}}" />
-
-                            <Expander Foreground="{StaticResource QuietTextBrush}" Margin="0,0,0,12"
-                                      Visibility="{Binding ChecksText, Converter={StaticResource ShowWhenText}}">
-                                <Expander.Header>
-                                    <TextBlock Text="What the import checked" Style="{StaticResource QuietText}" FontSize="13" />
-                                </Expander.Header>
-                                <TextBlock Text="{Binding ChecksText}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="22,6,0,0" />
-                            </Expander>
-
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Import again" Command="{Binding ImportAgainCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" />
-                                <Button Content="Choose ForeverDB folder…" Command="{Binding ChooseFolderCommand}" Style="{StaticResource QuietButton}" />
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding DataContext.MapsText, RelativeSource={RelativeSource AncestorType=Window}}"
-                                       Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,12,0,0" />
-
-                            <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,8,0,0">
-                                <Run Text="The app reads the ForeverDB addon from your WoW AddOns folder and imports it again by itself whenever the CurseForge app updates it. " />
-                                <Run Text="{Binding StorageText, Mode=OneWay}" />
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
         </Grid>
-
-        <!-- Status bar -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
-            <Grid Margin="20,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding StatusText}" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Style="{StaticResource QuietText}" VerticalAlignment="Center">
-                    <Hyperlink NavigateUri="https://foreverdb.net" RequestNavigate="Hyperlink_RequestNavigate"
-                               Foreground="{StaticResource QuietTextBrush}">
-                        <Run Text="{Binding DataCredit, Mode=OneWay}" />
-                    </Hyperlink>
-                </TextBlock>
-            </Grid>
-        </Border>
     </Grid>
 </Window>

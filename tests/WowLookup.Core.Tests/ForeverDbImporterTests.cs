@@ -428,6 +428,29 @@ public sealed class ForeverDbImporterTests : IDisposable
     }
 
     [Fact]
+    public void Classes_professions_and_lists_to_browse_have_pages()
+    {
+        var result = Import();
+        // Warrior: its spells, and the armor and weapons it can use.
+        Assert.Equal("Warrior", Find(result, EntityKind.Class, 1).Name);
+        var warrior = Page(result, EntityKind.Class, 1);
+        Assert.Contains(warrior.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Spell, 100));
+        Assert.Contains(warrior.Sections, s => s.Title == "Weapons" && s.Rows.Any(r => r.Text == "Sword"));
+        Assert.Contains(warrior.Facts, f => f.Label == "Dual wield" && f.Value == "from level 20");
+
+        // Alchemy, by skill.
+        var alchemy = Page(result, EntityKind.Profession, 171);
+        Assert.Contains(alchemy.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Spell, 7183));
+
+        // The lists to browse are pages without search entries.
+        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Directory);
+        var zones = Page(result, EntityKind.Directory, ForeverDbImporter.ZonesDirectory);
+        Assert.Contains(zones.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Zone, 1429));
+        var dungeons = Page(result, EntityKind.Directory, ForeverDbImporter.DungeonsDirectory);
+        Assert.Contains(dungeons.Sections, s => s.Title == "Raids" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Instance, 409)));
+    }
+
+    [Fact]
     public void Dungeon_page_has_its_entrance_on_the_map()
     {
         var page = Page(Import(), EntityKind.Instance, 33);

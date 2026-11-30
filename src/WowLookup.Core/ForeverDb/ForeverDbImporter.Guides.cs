@@ -1,0 +1,250 @@
+using System.Globalization;
+using WowLookup.Core.Pages;
+
+namespace WowLookup.Core.ForeverDb;
+
+/// <summary>Class and profession pages, and the lists to browse (all zones, all dungeons, all classes, all professions).</summary>
+public static partial class ForeverDbImporter
+{
+    /// <summary>Directory page numbers.</summary>
+    public const int ZonesDirectory = 1, DungeonsDirectory = 2, ClassesDirectory = 3, ProfessionsDirectory = 4;
+
+    /// <summary>Professions by the game's skill line number, with what kind they are.</summary>
+    private static readonly (int Id, string Name, string Kind)[] ProfessionList =
+    {
+        (171, "Alchemy", "Crafting"), (164, "Blacksmithing", "Crafting"), (333, "Enchanting", "Crafting"),
+        (202, "Engineering", "Crafting"), (165, "Leatherworking", "Crafting"), (197, "Tailoring", "Crafting"),
+        (182, "Herbalism", "Gathering"), (186, "Mining", "Gathering"), (393, "Skinning", "Gathering"),
+        (185, "Cooking", "Secondary"), (129, "First Aid", "Secondary"), (356, "Fishing", "Secondary"),
+    };
+
+    /// <summary>The game's class number (1 Warrior ... 11 Druid) is its place in <see cref="ItemTypes.Classes"/> plus one.</summary>
+    private static IEnumerable<(int Id, string Token, string Name)> ClassList() =>
+        ItemTypes.Classes.Select((c, i) => (Id: i + 1, c.Token, c.Name)).Where(c => c.Token.Length > 0);
+
+    private static IEnumerable<EntityRecord> BuildClasses(ForeverDbIndex x)
+    {
+        foreach (var (id, _, name) in ClassList())
+        {
+            var spells = x.ClassSpells.Values.Count(s => s.Classes.Contains(name));
+            if (spells == 0 && !x.ClassGear.Any(g => ItemTypes.ClassName(g.Token) == name)) continue;
+            yield return new EntityRecord(EntityKind.Class, id, name, spells > 0 ? $"Class · {spells} spells and ranks" : "Class");
+        }
+    }
+
+    private static IEnumerable<EntityRecord> BuildProfessions(ForeverDbIndex x)
+    {
+        foreach (var (id, name, kind) in ProfessionList)
+        {
+            var recipes = x.Recipes.Values.Count(r => r.Profession == name);
+            yield return new EntityRecord(EntityKind.Profession, id, name, recipes > 0 ? $"{kind} profession · {recipes} recipes" : $"{kind} profession");
+        }
+    }
+
+    // ---------------------------------------------------------------- class pages
+
+    private static EntityPage ClassPage(PageContext c, EntityRecord r)
+    {
+        var x = c.X;
+        var page = NewPage(r);
+        var (_, token, name) = ClassList().First(cl => cl.Id == r.Id);
+        var bit = 1 << (r.Id - 1);
+        page.Tags.Add(new PageTag { Text = "Class", Tone = Tone.Accent });
+
+        var spells = x.ClassSpells.Where(s => s.Value.Classes.Contains(name)).OrderBy(s => s.Value.Level).ThenBy(s => s.Value.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var quests = x.Quests.Values.Where(q => q.Classes != 0 && (q.Classes & bit) != 0 && (q.Classes & 0x5DF) != 0x5DF).OrderBy(q => q.Level).ToList();
+        var distinctSpells = spells.Select(s => s.Value.Name).Distinct().Count();
+
+        page.Summary = Sentence(
+            spells.Count > 0 ? $"{Plural(distinctSpells, "spell")} ({Plural(spells.Count, "rank")} in all)" : "No spells recorded yet",
+            quests.Count > 0 ? $", and {Plural(quests.Count, "quest")} only {Pluralize(name)} can do." : ".");
+
+        // Spells by ten levels.
+        foreach (var group in spells.GroupBy(s => Math.Max(0, s.Value.Level - 1) / 10))
+        {
+            var lo = group.Key * 10 + 1;
+            var section = new PageSection
+            {
+                Title = $"Levels {lo}–{lo + 9}",
+                Aside = Plural(group.Count(), "spell"),
+                ShowFirst = 8,
+            };
+            foreach (var (id, s) in group)
+            {
+                var row = c.Row(EntityKind.Spell, id, s.Level > 0 ? $"Level {s.Level}" : null);
+                row.Sub = s.Quest is not null ? $"{s.Rank} · from the quest {s.Quest}".TrimStart(' ', '·') : s.Rank.Length > 0 ? s.Rank : null;
+                section.Rows.Add(row);
+            }
+            page.Sections.Add(section);
+        }
+
+        if (quests.Count > 0)
+        {
+            var section = new PageSection { Title = "Class quests", Aside = Plural(quests.Count, "quest"), ShowFirst = 10 };
+            foreach (var q in quests)
+            {
+                var row = c.Row(EntityKind.Quest, q.Id, q.Level > 0 ? q.Level.ToString(CultureInfo.InvariantCulture) : null);
+                row.Sub = string.Join(" · ", new[] { q.ZoneName, ForeverDbIndex.SideName(q.Side) }.Where(s => s is not null));
+                if (q.IsNew) row.Badge = "New";
+                section.Rows.Add(row);
+            }
+            page.Sections.Add(section);
+        }
+
+        // What it can wear and wield.
+        if (x.ClassGear.FirstOrDefault(g => g.Token == token) is { } gear)
+        {
+            var armor = new PageSection { Title = "Armor", Kind = SectionKind.Chips, Side = true };
+            foreach (var (sub, from) in gear.Armor.OrderBy(a => a.Key))
+                if (ItemTypes.Type(4, sub) is { } type) armor.Rows.Add(new PageRow { Text = type, Detail = from > 1 ? $"from level {from}" : null });
+            var weapons = new PageSection { Title = "Weapons", Kind = SectionKind.Chips, Side = true };
+            foreach (var (sub, from) in gear.Weapons.OrderBy(w => ItemTypes.Type(2, w.Key)))
+                if (ItemTypes.Type(2, sub) is { } type) weapons.Rows.Add(new PageRow { Text = type, Detail = from > 1 ? $"from level {from}" : null });
+            page.Sections.Add(armor);
+            page.Sections.Add(weapons);
+            if (gear.DualWield > 0) page.Facts.Add(new PageFact { Label = "Dual wield", Value = $"from level {gear.DualWield}" });
+            var top = gear.Armor.Keys.Where(k => k is >= 1 and <= 4).DefaultIfEmpty(1).Max();
+            page.Tags.Add(new PageTag { Text = ItemTypes.Type(4, top) + (gear.Armor.TryGetValue(top, out var at) && at > 1 ? $" from {at}" : string.Empty) });
+        }
+
+        page.Facts.Add(new PageFact { Label = "Spells", Value = distinctSpells.ToString(CultureInfo.InvariantCulture) });
+        if (quests.Count > 0) page.Facts.Add(new PageFact { Label = "Class quests", Value = quests.Count.ToString(CultureInfo.InvariantCulture) });
+        return page;
+    }
+
+    private static string Pluralize(string className) => className switch
+    {
+        "Priest" or "Mage" or "Rogue" or "Warrior" or "Paladin" or "Hunter" or "Shaman" or "Warlock" or "Druid" => className + "s",
+        _ => className,
+    };
+
+    // ---------------------------------------------------------------- profession pages
+
+    private static EntityPage ProfessionPage(PageContext c, EntityRecord r)
+    {
+        var x = c.X;
+        var page = NewPage(r);
+        var (_, name, kind) = ProfessionList.First(p => p.Id == r.Id);
+        page.Tags.Add(new PageTag { Text = $"{kind} profession", Tone = Tone.Accent });
+
+        var recipes = x.Recipes.Values.Where(rc => rc.Profession == name).OrderBy(rc => rc.Skill).ThenBy(rc => rc.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var newCount = recipes.Count(rc => rc.IsNew);
+        if (newCount > 0) page.Tags.Add(new PageTag { Text = $"{newCount} new in Forever", Tone = Tone.New });
+
+        page.Summary = recipes.Count > 0
+            ? Sentence($"{Plural(recipes.Count, "recipe")}, from skill {recipes.Min(rc => rc.Skill)} to {recipes.Max(rc => rc.Skill)}.")
+            : Sentence(kind == "Gathering" ? $"{name} gathers materials; it has no recipes of its own." : "No recipes recorded yet.");
+
+        foreach (var (title, lo, hi) in new[] { ("Apprentice", 0, 74), ("Journeyman", 75, 149), ("Expert", 150, 224), ("Artisan", 225, 299), ("Master", 300, int.MaxValue) })
+        {
+            var list = recipes.Where(rc => rc.Skill >= lo && rc.Skill <= hi).ToList();
+            if (list.Count == 0) continue;
+            var section = new PageSection
+            {
+                Title = title,
+                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(rc => rc.Skill)}–{list.Max(rc => rc.Skill)}",
+                Kind = SectionKind.Loot,
+                ShowFirst = 10,
+            };
+            foreach (var rc in list)
+            {
+                var row = c.Row(EntityKind.Spell, rc.Spell, rc.Skill > 0 ? rc.Skill.ToString(CultureInfo.InvariantCulture) : null);
+                if (rc.Makes > 0)
+                {
+                    row.Tone = ItemTone(x, rc.Makes);
+                    row.Sub = ItemKindText(x, rc.Makes);
+                }
+                if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
+                if (rc.IsNew) row.Badge = "New";
+                section.Rows.Add(row);
+            }
+            page.Sections.Add(section);
+        }
+
+        page.Facts.Add(new PageFact { Label = "Kind", Value = kind });
+        if (recipes.Count > 0)
+        {
+            page.Facts.Add(new PageFact { Label = "Recipes", Value = recipes.Count.ToString(CultureInfo.InvariantCulture) });
+            var trainer = recipes.Count(rc => rc.LearnedFrom == "t");
+            if (trainer > 0) page.Facts.Add(new PageFact { Label = "From a trainer", Value = trainer.ToString(CultureInfo.InvariantCulture) });
+            var fromItems = recipes.Count(rc => rc.LearnedFrom.StartsWith('i'));
+            if (fromItems > 0) page.Facts.Add(new PageFact { Label = "From recipe items", Value = fromItems.ToString(CultureInfo.InvariantCulture) });
+        }
+        return page;
+    }
+
+    // ---------------------------------------------------------------- lists to browse
+
+    private static IEnumerable<EntityPage> DirectoryPages(PageContext c)
+    {
+        var x = c.X;
+
+        // Zones by continent, lowest level first.
+        var zones = new EntityPage { Kind = EntityKind.Directory, Id = ZonesDirectory, Title = "Zones" };
+        var zoneData = x.Table("zoneData");
+        string Continent(int map) => zoneData?.String((long)map)?.Split('|') is { } f ? ForeverDbIndex.At(f, 0) switch
+        {
+            "0" => "Eastern Kingdoms",
+            "1" => "Kalimdor",
+            _ => "Elsewhere",
+        } : "Elsewhere";
+        var zoneList = x.Zones.Where(z => c.Exists(EntityKind.Zone, z.Id)).ToList();
+        zones.Summary = Sentence($"{Plural(zoneList.Count, "zone")}. Pick one to see its quests by hub, its rare spawns and its dungeons.");
+        foreach (var group in zoneList.GroupBy(z => Continent(z.Id)).OrderBy(g => g.Key switch { "Eastern Kingdoms" => 0, "Kalimdor" => 1, _ => 2 }))
+        {
+            var section = new PageSection { Title = group.Key, Aside = Plural(group.Count(), "zone") };
+            foreach (var z in group.OrderBy(z => z.Lo <= 0 ? 999 : z.Lo).ThenBy(z => z.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var row = c.Row(EntityKind.Zone, z.Id, z.Lo > 0 ? LevelRange(z.Lo, z.Hi) : null);
+                var side = ForeverDbIndex.SideName(z.Side) ?? (string.Equals(z.Side, "C", StringComparison.OrdinalIgnoreCase) ? "Contested" : null);
+                row.Sub = side;
+                row.Tone = SideTone(z.Side) is Tone.Muted ? Tone.Default : SideTone(z.Side);
+                section.Rows.Add(row);
+            }
+            zones.Sections.Add(section);
+        }
+        yield return zones;
+
+        // Dungeons, then raids.
+        var dungeons = new EntityPage { Kind = EntityKind.Directory, Id = DungeonsDirectory, Title = "Dungeons and raids" };
+        var instances = x.Instances.Values.Where(i => c.Exists(EntityKind.Instance, i.Id)).ToList();
+        dungeons.Summary = Sentence($"{Plural(instances.Count(i => i.Kind != "raid"), "dungeon")} and {Plural(instances.Count(i => i.Kind == "raid"), "raid")}. Pick one to see its bosses and what each drops.");
+        foreach (var (title, raid) in new[] { ("Dungeons", false), ("Raids", true) })
+        {
+            var section = new PageSection { Title = title };
+            foreach (var inst in instances.Where(i => (i.Kind == "raid") == raid).OrderBy(i => i.LevelLo).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var row = c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null);
+                var bosses = inst.Bosses.Count > 0 ? inst.Bosses.Count : inst.BossNamesFromClient.Count;
+                row.Sub = string.Join(" · ", new[] { inst.ZoneName, bosses > 0 ? Plural(bosses, "boss", "bosses") : null, raid && inst.Size > 0 ? $"{inst.Size} players" : null }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                section.Rows.Add(row);
+            }
+            dungeons.Sections.Add(section);
+        }
+        yield return dungeons;
+
+        var classes = new EntityPage { Kind = EntityKind.Directory, Id = ClassesDirectory, Title = "Classes" };
+        classes.Summary = Sentence("Each class's spells by level, its class quests, and the armor and weapons it can use.");
+        var classSection = new PageSection { Title = "Classes" };
+        foreach (var (id, _, _) in ClassList().OrderBy(cl => cl.Name, StringComparer.Ordinal))
+            if (c.Exists(EntityKind.Class, id)) classSection.Rows.Add(c.Row(EntityKind.Class, id, null, null));
+        foreach (var row in classSection.Rows) row.Sub = c.Records[(EntityKind.Class, row.Link!.Id)].Subtitle?.Replace("Class · ", string.Empty);
+        classes.Sections.Add(classSection);
+        yield return classes;
+
+        var professions = new EntityPage { Kind = EntityKind.Directory, Id = ProfessionsDirectory, Title = "Professions" };
+        professions.Summary = Sentence("Every recipe by skill, with what it makes, what it needs and where to learn it.");
+        foreach (var kind in new[] { "Crafting", "Gathering", "Secondary" })
+        {
+            var section = new PageSection { Title = kind };
+            foreach (var (id, _, k) in ProfessionList.Where(p => p.Kind == kind).OrderBy(p => p.Name, StringComparer.Ordinal))
+            {
+                var row = c.Row(EntityKind.Profession, id);
+                row.Detail = x.Recipes.Values.Count(rc => rc.Profession == row.Text) is > 0 and var n ? Plural(n, "recipe") : null;
+                section.Rows.Add(row);
+            }
+            professions.Sections.Add(section);
+        }
+        yield return professions;
+    }
+}
