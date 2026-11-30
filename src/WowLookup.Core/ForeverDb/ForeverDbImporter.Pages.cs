@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using WowLookup.Core.Pages;
 
 namespace WowLookup.Core.ForeverDb;
@@ -32,6 +33,7 @@ public static partial class ForeverDbImporter
         public readonly Dictionary<int, List<(int Quest, string Relation)>> Previous = new(); // quest -> earlier quests
         public readonly Dictionary<string, List<int>> QuestsByTitle = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, int> ZoneByName = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<int, int> ChainLengths = new();
 
         /// <summary>Creatures and objects by name, for sources ForeverDB names without a number. Only names that belong to one thing.</summary>
         public readonly Dictionary<string, PageLink?> SourceByName = new(StringComparer.OrdinalIgnoreCase);
@@ -49,7 +51,7 @@ public static partial class ForeverDbImporter
         public PageRow Row(EntityKind kind, int id, string? detail = null, string? tag = null, int indent = 0)
         {
             var name = Name(kind, id);
-            return new PageRow
+            var row = new PageRow
             {
                 Text = name ?? $"Unknown {KindLabel(kind).ToLowerInvariant()} (ID {id})",
                 Link = name is null ? null : new PageLink(kind, id),
@@ -57,6 +59,12 @@ public static partial class ForeverDbImporter
                 Tag = tag,
                 Indent = indent,
             };
+            if (kind == EntityKind.Item)
+            {
+                row.Tone = ItemTone(X, id);
+                row.Sub = ItemKindText(X, id);
+            }
+            return row;
         }
 
         public PageRow SpotRow(SpotOf s) => new()
@@ -99,7 +107,7 @@ public static partial class ForeverDbImporter
                 _ => null,
             };
             if (page is null) continue;
-            page.Sections.RemoveAll(s => s.Rows.Count == 0 && string.IsNullOrEmpty(s.Note));
+            page.Sections.RemoveAll(s => s.Rows.Count == 0 && string.IsNullOrEmpty(s.Note) && s.Tabs is not { Count: > 0 });
             pages.Add(page);
         }
         return pages;
@@ -267,6 +275,47 @@ public static partial class ForeverDbImporter
         var x = c.X;
         var page = NewPage(r);
         var facts = ItemFactSet.Parse(x.ItemFacts(r.Id), x.Professions, x.RepRanks);
+        var gear = x.Gear.GetValueOrDefault(r.Id);
+        var finder = x.GearItems.GetValueOrDefault(r.Id);
+
+        page.ShowIcon = true;
+        page.TitleTone = ItemTone(x, r.Id);
+        if (x.ItemQuality.TryGetValue(r.Id, out var quality) && ItemTypes.Quality(quality) is { } qualityName)
+            page.Tags.Add(new PageTag { Text = qualityName, Tone = QualityTone(quality) });
+        if (ItemKindText(x, r.Id) is { } kindText) page.Tags.Add(new PageTag { Text = kindText });
+        var requiredLevel = gear?.RequiredLevel ?? (FallbackNames.Instance.ItemKinds.TryGetValue(r.Id, out var k) ? k.RequiredLevel : 0);
+        if (requiredLevel > 1) page.Tags.Add(new PageTag { Text = $"Requires level {requiredLevel}" });
+        if (finder?.Unique == true) page.Tags.Add(new PageTag { Text = "Unique" });
+        if (facts.IsNew || finder?.New == true) page.Tags.Add(new PageTag { Text = "New in Forever", Tone = Tone.New });
+        else if (facts.IsChanged) page.Tags.Add(new PageTag { Text = "Changed in Forever", Tone = Tone.New });
+        if (finder?.Side is { Length: > 0 } itemSide && ForeverDbIndex.SideName(itemSide) is { } itemSideName)
+            page.Tags.Add(new PageTag { Text = itemSideName, Tone = SideTone(itemSide) });
+
+        // Big numbers: armor, damage per second, then each stat.
+        if (gear is not null)
+        {
+            if (gear.Dps > 0) page.Stats.Add(new PageStat { Label = "Damage per second", Value = gear.Dps.ToString("0.0", CultureInfo.InvariantCulture) });
+            if (gear.Armor > 0) page.Stats.Add(new PageStat { Label = "Armor", Value = gear.Armor.ToString("N0", CultureInfo.InvariantCulture) });
+            foreach (var (stat, value) in gear.Stats)
+            {
+                if (ItemTypes.Stat(stat) is not { } statName) continue;
+                var text = value.ToString(value % 1 == 0 ? "0" : "0.#", CultureInfo.InvariantCulture);
+                page.Stats.Add(new PageStat { Label = statName, Value = (value > 0 ? "+" : string.Empty) + text, Tone = value < 0 ? Tone.Warning : Tone.Uncommon });
+            }
+            if (gear.Stats.Any(s => ItemTypes.Stat(s.Stat) is null))
+                page.Facts.Add(new PageFact { Label = "Effects", Value = "It has effects this page doesn't list; see the tooltip in game" });
+
+            if (x.UsableBy(gear) is { } usable)
+            {
+                var chips = new PageSection { Title = "Who can use it", Kind = SectionKind.Chips, Side = true };
+                foreach (var (cls, from) in usable)
+                    chips.Rows.Add(new PageRow { Text = cls, Detail = from > 1 ? $"from level {from}" : null });
+                if (usable.Count == 0) chips.Note = "No class can use this type of item.";
+                page.Sections.Add(chips);
+            }
+        }
+
+        page.Summary = ItemSummary(c, r, facts);
 
         page.Facts.Add(new PageFact { Label = "Item ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
         if (facts.IsNew) page.Facts.Add(new PageFact { Label = "Forever", Value = "New in Forever" });
@@ -274,12 +323,29 @@ public static partial class ForeverDbImporter
         if (x.SeasonOfDiscoveryNamedItems.Contains(r.Id))
             page.Facts.Add(new PageFact { Label = "Not confirmed in Forever", Value = "A Season of Discovery item: ForeverDB doesn't list it, so its name comes from Season of Discovery data" });
         if (facts.Reputation is not null) page.Facts.Add(new PageFact { Label = "Reputation needed", Value = facts.Reputation });
+        foreach (var s in finder?.Sources ?? new())
+        {
+            if (s.Kind == 'p' && ForeverDbIndex.ParseInt(s.Part(1)) is > 0 and var rank) page.Facts.Add(new PageFact { Label = "PvP", Value = $"Needs PvP rank {rank}" });
+        }
         if (facts.DropsSeen > 0)
             page.Facts.Add(new PageFact
             {
                 Label = "Seen dropping",
                 Value = string.Create(CultureInfo.InvariantCulture, $"{facts.DropsSeen:N0} times by {facts.PlayersSeen:N0} players"),
             });
+
+        // Quest rewards: the quest guide's and gear finder's lists, which number the quest.
+        if (x.RewardedBy.TryGetValue(r.Id, out var rewardedBy))
+        {
+            var section = new PageSection { Title = "Quest reward" };
+            foreach (var quest in rewardedBy.Where(q => c.Exists(EntityKind.Quest, q)).OrderBy(q => x.Quests[q].Level))
+            {
+                var row = c.Row(EntityKind.Quest, quest, c.QuestLine(quest));
+                if (x.QuestGuides.TryGetValue(quest, out var g) && g.Choices.Any(ch => ch.Item == r.Id)) row.Tag = "one of a choice";
+                section.Rows.Add(row);
+            }
+            if (section.Rows.Count > 0) page.Sections.Add(section);
+        }
 
         // Where to get it: bosses, the world, vendors, crafting, quests.
         if (c.BossDrops.TryGetValue(r.Id, out var bossDrops))
@@ -290,7 +356,10 @@ public static partial class ForeverDbImporter
                 var row = d.Npc > 0 ? c.Row(EntityKind.Npc, d.Npc) : new PageRow { Text = d.BossName };
                 row.Text = d.BossName;
                 row.Detail = DropDetail(d.Chance, d.Kills);
-                row.Tag = x.Instances.TryGetValue(d.Instance, out var inst) ? $"{inst.Name} · {d.Source}" : d.Source;
+                if (d.Chance > 0) row.Chance = d.Chance;
+                if (x.Instances.TryGetValue(d.Instance, out var inst))
+                    row.Sub = inst.LevelLo > 0 ? $"{inst.Name} · levels {LevelRange(inst.LevelLo, inst.LevelHi)}" : inst.Name;
+                row.Tag = d.Source;
                 section.Rows.Add(row);
             }
             page.Sections.Add(section);
@@ -299,7 +368,9 @@ public static partial class ForeverDbImporter
         if (facts.DropSource is not null || x.CommunityDrops.ContainsKey(r.Id))
         {
             var section = new PageSection { Title = "Drops in the world" };
-            if (facts.DropSource is not null)
+            // A boss drop listed above isn't repeated here with Classic's chance.
+            var bossNames = bossDrops?.Select(b => b.BossName).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>();
+            if (facts.DropSource is not null && !bossNames.Contains(facts.DropSource))
             {
                 section.Rows.Add(new PageRow
                 {
@@ -315,7 +386,7 @@ public static partial class ForeverDbImporter
             {
                 foreach (var (name, chance, corpses) in community.OrderByDescending(d => d.Chance).Take(10))
                 {
-                    if (facts.DropSource == name) continue;
+                    if (facts.DropSource == name || bossNames.Contains(name)) continue;
                     section.Rows.Add(new PageRow { Text = SourceText(name), Link = c.SourceLink(name), Detail = DropDetail(chance, corpses, "corpses"), Tag = Source.DropTables });
                 }
             }
@@ -390,7 +461,7 @@ public static partial class ForeverDbImporter
             if (section.Rows.Count > 0) page.Sections.Add(section);
         }
 
-        if (facts.Quest is not null)
+        if (facts.Quest is not null && !page.Sections.Any(s => s.Title == "Quest reward"))
         {
             var title = facts.Quest["From the quest ".Length..];
             var row = c.QuestsByTitle.TryGetValue(title, out var ids) && ids.Count == 1
@@ -427,6 +498,82 @@ public static partial class ForeverDbImporter
         return page;
     }
 
+    /// <summary>One sentence on the easiest way to get an item, with its source linked.</summary>
+    private static List<PageText> ItemSummary(PageContext c, EntityRecord r, ItemFactSet facts)
+    {
+        var x = c.X;
+        PageText Link(EntityKind kind, int id, string? fallback = null) =>
+            LinkText(c.Name(kind, id) ?? fallback ?? "unknown", c.Exists(kind, id) ? new PageLink(kind, id) : null);
+
+        string Odds(double chance) => chance switch
+        {
+            <= 0 => string.Empty,
+            >= 50 => $", {Percent(chance)} of the time",
+            >= 1 => $", about 1 kill in {Math.Round(100 / chance).ToString(CultureInfo.InvariantCulture)}",
+            _ => $", {Percent(chance)} of the time",
+        };
+
+        if (x.RewardedBy.TryGetValue(r.Id, out var quests) && quests.Where(q => c.Exists(EntityKind.Quest, q)).ToList() is { Count: > 0 } known)
+        {
+            var more = known.Count > 1 ? $" (and {Plural(known.Count - 1, "other quest")})" : string.Empty;
+            return Sentence("A reward from ", Link(EntityKind.Quest, known[0]), more + ".");
+        }
+        if (c.BossDrops.TryGetValue(r.Id, out var bosses) && bosses.OrderByDescending(b => b.Chance).First() is { } boss)
+        {
+            var bossText = boss.Npc > 0 ? Link(EntityKind.Npc, boss.Npc, boss.BossName) : LinkText(boss.BossName, null);
+            bossText.Text = boss.BossName;
+            return x.Instances.TryGetValue(boss.Instance, out var inst)
+                ? Sentence("Drops from ", bossText, " in ", Link(EntityKind.Instance, inst.Id, inst.Name), Odds(boss.Chance) + ".")
+                : Sentence("Drops from ", bossText, Odds(boss.Chance) + ".");
+        }
+        if (x.SoldBy.TryGetValue(r.Id, out var vendors) && vendors.Count > 0)
+        {
+            var v = vendors[0];
+            var zone = x.NpcSpots.TryGetValue(v.Npc, out var spots) ? x.ZoneName(spots[0].Spot.Map) : null;
+            var total = Math.Max(vendors.Count, x.SoldCount.GetValueOrDefault(r.Id));
+            return Sentence("Sold by ", Link(EntityKind.Npc, v.Npc), zone is not null ? " in " : null,
+                zone is not null ? LinkText(zone, c.ZoneByName.TryGetValue(zone, out var zid) ? new PageLink(EntityKind.Zone, zid) : null) : null,
+                v.Price > 0 ? $" for {Money(v.Price)}" : null,
+                total > 1 ? $", and by {Plural(total - 1, "other vendor")}." : ".");
+        }
+        if (c.MadeBy.TryGetValue(r.Id, out var recipes) && recipes.Count > 0)
+        {
+            var recipe = x.Recipes[recipes[0]];
+            return Sentence("Made with ", Link(EntityKind.Spell, recipe.Spell), $", a {recipe.Profession} recipe" + (recipe.Skill > 0 ? $" (skill {recipe.Skill})." : "."));
+        }
+        if (facts.DropSource is { } source)
+        {
+            var link = c.SourceLink(source);
+            var odds = facts.DropChance > 0 ? $" ({Percent(facts.DropChance)})" : string.Empty;
+            var more = facts.DropSources > 1 ? $" and {Plural(facts.DropSources - 1, "other source")}" : string.Empty;
+            return Sentence("Drops from ", LinkText(SourceText(source), link), odds + more + ".");
+        }
+        if (x.QuestItemSources.TryGetValue(r.Id, out var questSources) && questSources.OrderByDescending(s => s.Chance ?? -1).FirstOrDefault() is { } qs)
+            return Sentence("A quest item that drops from ", Link(qs.Kind, qs.Id, qs.Name), qs.Chance is > 0 ? $" ({Percent(qs.Chance.Value)})." : ".");
+        if (x.GearItems.TryGetValue(r.Id, out var finder))
+        {
+            foreach (var s in finder.Sources)
+            {
+                switch (s.Kind)
+                {
+                    case 'w': return Sentence("A random world drop.");
+                    case 'x' when ForeverDbIndex.ParseInt(s.Part(1)) is > 0 and var box: return Sentence("Found in ", Link(EntityKind.Item, box, s.Part(2)), ".");
+                    case 'o': return Sentence("Found in ", LinkText(s.Part(1), c.SourceLink(s.Part(1))), ".");
+                    case 'r': return Sentence($"Bought with {s.Part(3)} reputation (needs {ReputationStanding(c, s)}).");
+                    case 'p': return Sentence($"A PvP reward for rank {s.Part(1)}.");
+                }
+            }
+        }
+        if (facts.MadeBy is { } madeBy) return Sentence($"Made with {madeBy}.");
+        return new List<PageText>();
+    }
+
+    private static string ReputationStanding(PageContext c, GearSource s)
+    {
+        var standing = ForeverDbIndex.ParseInt(s.Part(2));
+        return standing >= 0 && standing < c.X.RepRanks.Length ? c.X.RepRanks[standing] : "enough standing";
+    }
+
     private static string DropDetail(double chance, int count, string what = "kills")
     {
         if (chance <= 0) return "chance unknown";
@@ -456,17 +603,40 @@ public static partial class ForeverDbImporter
         if (x.BossOf.TryGetValue(r.Id, out var instId) && x.Instances.TryGetValue(instId, out var inst))
             page.Facts.Add(new PageFact { Label = "Boss in", Value = inst.Name, Link = new PageLink(EntityKind.Instance, instId) });
 
-        if (x.NpcSpots.TryGetValue(r.Id, out var spots)) page.Sections.Add(PlacesSection(c, spots));
+        // Tags, a sentence on where it is, and its map.
+        x.NpcSpots.TryGetValue(r.Id, out var spots);
+        if (x.BossOf.TryGetValue(r.Id, out var bossOf) && x.Instances.TryGetValue(bossOf, out var bossInst))
+        {
+            page.Tags.Add(new PageTag { Text = "Boss", Tone = Tone.Accent });
+            var index = bossInst.Bosses.FindIndex(b => b.Npc == r.Id);
+            page.Summary = Sentence(index >= 0 ? $"Boss {index + 1} of {bossInst.Bosses.Count} in " : "A boss in ",
+                LinkText(bossInst.Name, new PageLink(EntityKind.Instance, bossInst.Id)), ".");
+        }
+        else if (spots is { Count: > 0 })
+        {
+            page.Summary = PlaceSummary(c, spots);
+        }
+        if (rare is not null) page.Tags.Add(new PageTag { Text = "Rare", Tone = Tone.Rare });
+        if (title is not null) page.Tags.Add(new PageTag { Text = title, Tone = Tone.Muted });
+        if (x.Sells.ContainsKey(r.Id)) page.Tags.Add(new PageTag { Text = "Vendor" });
+        if (trains is not null) page.Tags.Add(new PageTag { Text = "Trainer" });
+        if (spots is { Count: > 0 }) page.Map = MapFor(c, spots, r.Name);
+
+        if (spots is { Count: > 0 }) page.Sections.Add(PlacesSection(c, spots));
 
         if (x.BossOf.ContainsKey(r.Id))
         {
-            var section = new PageSection { Title = "Drops" };
+            var section = new PageSection { Title = "Drops", Kind = SectionKind.Loot };
             foreach (var instance in x.Instances.Values)
             {
                 foreach (var (npc, _, loot) in instance.Bosses.Where(b => b.Npc == r.Id))
                 {
                     foreach (var drop in ParseLoot(loot).OrderByDescending(d => d.Chance))
-                        section.Rows.Add(c.Row(EntityKind.Item, drop.Item, DropDetail(drop.Chance, drop.Kills), drop.Source));
+                    {
+                        var row = c.Row(EntityKind.Item, drop.Item, DropDetail(drop.Chance, drop.Kills), drop.Source);
+                        if (drop.Chance > 0) row.Chance = drop.Chance;
+                        section.Rows.Add(row);
+                    }
                 }
             }
             page.Sections.Add(section);
@@ -475,7 +645,7 @@ public static partial class ForeverDbImporter
         // Rare loot: "item,?,?,src,name~..." (src s = seen in Forever, c = Classic data)
         if (rare is not null && ForeverDbIndex.At(rare, 15) is { Length: > 0 } rareLoot)
         {
-            var section = new PageSection { Title = "Drops" };
+            var section = new PageSection { Title = "Drops", Kind = SectionKind.Loot };
             foreach (var entry in rareLoot.Split('~', StringSplitOptions.RemoveEmptyEntries))
             {
                 var p = entry.Split(',');
@@ -492,7 +662,7 @@ public static partial class ForeverDbImporter
 
         if (x.Sells.TryGetValue(r.Id, out var sells))
         {
-            var section = new PageSection { Title = "Sells" };
+            var section = new PageSection { Title = "Sells", Kind = SectionKind.Loot, ShowFirst = 12 };
             foreach (var (item, price, limited) in sells.OrderBy(s => c.Name(EntityKind.Item, s.Item), StringComparer.OrdinalIgnoreCase))
                 section.Rows.Add(c.Row(EntityKind.Item, item, Money(price), limited ? "limited stock" : null));
             page.Sections.Add(section);
@@ -506,7 +676,12 @@ public static partial class ForeverDbImporter
     {
         var page = NewPage(r);
         page.Facts.Add(new PageFact { Label = "Object ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
-        if (c.X.ObjectSpots.TryGetValue(r.Id, out var spots)) page.Sections.Add(PlacesSection(c, spots));
+        if (c.X.ObjectSpots.TryGetValue(r.Id, out var spots))
+        {
+            page.Summary = PlaceSummary(c, spots);
+            page.Map = MapFor(c, spots, r.Name);
+            page.Sections.Add(PlacesSection(c, spots));
+        }
         AddSeenDrops(c, page, EntityKind.Object, r);
         AddQuestSections(c, page, EntityKind.Object, r.Id, "Used for quests");
         return page;
@@ -522,20 +697,38 @@ public static partial class ForeverDbImporter
         var shown = page.Sections.Where(s => s.Title == "Drops").SelectMany(s => s.Rows).Select(row => row.Link).ToHashSet();
         var section = new PageSection
         {
+            Kind = SectionKind.Loot,
+            ShowFirst = 10,
             Title = page.Sections.Any(s => s.Title == "Drops") ? "Also seen dropping" : "Drops",
             Note = "Items whose likeliest source players found to be this, and drops Drop Tables players recorded.",
         };
         foreach (var d in drops.OrderByDescending(d => d.Chance))
         {
             if (shown.Contains(new PageLink(EntityKind.Item, d.Item))) continue;
-            section.Rows.Add(c.Row(EntityKind.Item, d.Item, d.Chance > 0 ? DropDetail(d.Chance, d.Corpses, "corpses") : "chance unknown", d.Source));
+            var row = c.Row(EntityKind.Item, d.Item, d.Chance > 0 ? DropDetail(d.Chance, d.Corpses, "corpses") : "chance unknown", d.Source);
+            if (d.Chance > 0) row.Chance = d.Chance;
+            section.Rows.Add(row);
         }
         if (section.Rows.Count > 0) page.Sections.Add(section);
     }
 
+    /// <summary>"Found in Westfall, at 56.3, 47.5." or "Found in Westfall and 2 other zones."</summary>
+    private static List<PageText> PlaceSummary(PageContext c, List<SpotOf> spots)
+    {
+        var zones = spots.GroupBy(s => s.Spot.Map).OrderByDescending(g => g.Count())
+            .Select(g => c.X.ZoneName(g.Key)).Where(z => z is not null).Distinct().ToList();
+        if (zones.Count == 0) return new();
+        var first = zones[0]!;
+        var link = LinkText(first, c.ZoneByName.TryGetValue(first, out var id) ? new PageLink(EntityKind.Zone, id) : null);
+        if (zones.Count > 1) return Sentence("Found in ", link, $" and {Plural(zones.Count - 1, "other zone")}.");
+        return spots.Count == 1
+            ? Sentence("Found in ", link, string.Create(CultureInfo.InvariantCulture, $", at {spots[0].Spot.X:0.0}, {spots[0].Spot.Y:0.0}."))
+            : Sentence("Found in ", link, $", in {Plural(spots.Count, "place")}.");
+    }
+
     private static PageSection PlacesSection(PageContext c, List<SpotOf> spots)
     {
-        var section = new PageSection { Title = "Where to find" };
+        var section = new PageSection { Title = "Where to find", ShowFirst = 6 };
         foreach (var s in spots.Take(MaxSpots)) section.Rows.Add(c.SpotRow(s));
         if (spots.Count > MaxSpots) section.Note = string.Create(CultureInfo.InvariantCulture, $"{spots.Count:N0} places known; the first {MaxSpots} are listed.");
         return section;
@@ -585,7 +778,61 @@ public static partial class ForeverDbImporter
     {
         var x = c.X;
         var q = x.Quests[r.Id];
+        var guide = x.QuestGuides.GetValueOrDefault(r.Id);
         var page = NewPage(r);
+
+        if (q.Level > 0) page.Tags.Add(new PageTag { Text = $"Level {q.Level}" });
+        if (ForeverDbIndex.SideName(q.Side) is { } sideName) page.Tags.Add(new PageTag { Text = sideName, Tone = SideTone(q.Side) });
+        if (ForeverDbIndex.ClassNames(q.Classes) is { } classNames) page.Tags.Add(new PageTag { Text = classNames });
+        if (QuestType(q.Flags) is { } questType) page.Tags.Add(new PageTag { Text = questType, Tone = Tone.Warning });
+        if (q.IsNew) page.Tags.Add(new PageTag { Text = "New in Forever", Tone = Tone.New });
+
+        // Who and what the quest mentions, so their names in the summary can be clicked.
+        var mentioned = Refs(q.Starts).Concat(Refs(q.Ends)).Concat(Objectives(q.Objectives).Select(o => o.Ref))
+            .Select(k => (Name: c.Name(k.Item1, k.Item2) ?? string.Empty, Link: c.Exists(k.Item1, k.Item2) ? new PageLink(k.Item1, k.Item2) : null))
+            .Where(m => m.Name.Length > 0)
+            .ToList();
+        if (q.ZoneName is not null && c.ZoneByName.TryGetValue(q.ZoneName, out var questZone)) mentioned.Add((q.ZoneName, new PageLink(EntityKind.Zone, questZone)));
+        var objectiveText = q.ObjectiveText ?? guide?.Objectives;
+        if (objectiveText is { Length: > 0 }) page.Summary = Linkify(objectiveText.Trim(), mentioned);
+
+        // What it gives besides items.
+        if (guide is not null)
+        {
+            if (guide.Xp > 0)
+                page.Stats.Add(new PageStat
+                {
+                    Label = guide.XpLevel > 0 ? $"Experience at level {guide.XpLevel}" : "Experience",
+                    Value = guide.Xp.ToString("N0", CultureInfo.InvariantCulture) + " XP",
+                });
+            if (guide.Money > 0) page.Stats.Add(new PageStat { Label = "Money", Value = Money(guide.Money) });
+            else if (guide.Money < 0) page.Stats.Add(new PageStat { Label = "You pay", Value = Money(-guide.Money), Tone = Tone.Warning });
+            foreach (var (faction, value) in guide.Reputation)
+                page.Stats.Add(new PageStat { Label = faction, Value = (value > 0 ? "+" : string.Empty) + value.ToString("N0", CultureInfo.InvariantCulture) + " reputation", Tone = value < 0 ? Tone.Warning : Tone.Default });
+        }
+
+        // The steps: pick it up, do each objective, hand it in.
+        var steps = new PageSection { Title = "What to do", Kind = SectionKind.Steps };
+        foreach (var (kind, id) in Refs(q.Starts))
+            steps.Rows.Add(PlaceRow(c, q, kind, id, kind == EntityKind.Item ? "Starts from an item" : "Pick up from"));
+        foreach (var ((kind, id), count) in Objectives(q.Objectives))
+            steps.Rows.Add(ObjectiveRow(c, q, objectiveText, kind, id, count));
+        foreach (var (kind, id) in Refs(q.Ends))
+            steps.Rows.Add(PlaceRow(c, q, kind, id, "Turn in to"));
+        for (var i = 0; i < steps.Rows.Count; i++) steps.Rows[i].Number = i + 1;
+        if (q.ObjectivesSource is { } objectivesSource && Objectives(q.Objectives).Any())
+            steps.Aside = objectivesSource;
+        page.Sections.Add(steps);
+
+        if (guide?.Text is { Length: > 0 } story)
+            page.Sections.Add(new PageSection { Title = "Quest text", Note = story, Aside = GuideSource(guide.TextFrom) });
+
+        AddRewardSections(c, page, r.Id, guide);
+
+        var chain = ChainSections(c, q).ToList();
+        if (chain.FirstOrDefault(s => s.Kind == SectionKind.Progress) is { } progress && progress.Rows.FindIndex(row => row.Highlight) is var at and >= 0)
+            page.Tags.Insert(Math.Min(page.Tags.Count, q.Level > 0 ? 1 : 0), new PageTag { Text = $"Part {at + 1} of {progress.Rows.Count}", Tone = Tone.Accent });
+        page.Sections.AddRange(chain);
 
         page.Facts.Add(new PageFact { Label = "Quest ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
         if (q.Level > 0) page.Facts.Add(new PageFact { Label = "Level", Value = q.Level.ToString(CultureInfo.InvariantCulture) });
@@ -598,66 +845,151 @@ public static partial class ForeverDbImporter
             page.Facts.Add(fact);
         }
         if (QuestType(q.Flags) is { } type) page.Facts.Add(new PageFact { Label = "Type", Value = type });
+        if (guide?.GroupSize > 1) page.Facts.Add(new PageFact { Label = "Group", Value = $"{guide.GroupSize} players suggested" });
+        if (guide?.GivesItem > 0)
+        {
+            var fact = new PageFact { Label = "Gives you", Value = c.Name(EntityKind.Item, guide.GivesItem) ?? $"item {guide.GivesItem}" };
+            if (c.Exists(EntityKind.Item, guide.GivesItem)) fact.Link = new PageLink(EntityKind.Item, guide.GivesItem);
+            page.Facts.Add(fact);
+        }
         if (q.IsNew) page.Facts.Add(new PageFact { Label = "Forever", Value = "New in Forever" });
         if (q.PlayersSaw > 0) page.Facts.Add(new PageFact { Label = "Seen by", Value = $"{q.PlayersSaw.ToString("N0", CultureInfo.InvariantCulture)} ForeverDB players" });
         page.Facts.Add(new PageFact { Label = "Data", Value = q.Source });
-
-        // What to do.
-        var objective = new PageSection { Title = "Objective" };
-        if (q.ObjectiveText is not null) objective.Note = q.ObjectiveText;
-        foreach (var ((kind, id), count) in Objectives(q.Objectives))
-        {
-            var row = c.Row(kind, id, count > 1 ? $"×{count}" : null, q.ObjectivesSource);
-            row.Text = kind switch
-            {
-                EntityKind.Npc => "Kill or talk to: " + row.Text,
-                EntityKind.Object => "Use: " + row.Text,
-                _ => "Collect: " + row.Text,
-            };
-            objective.Rows.Add(row);
-        }
-        page.Sections.Add(objective);
-
-        var startEnd = new PageSection { Title = "Start and finish" };
-        foreach (var (kind, id) in Refs(q.Starts))
-        {
-            var row = StartEndRow(c, kind, id);
-            row.Text = "Starts: " + row.Text;
-            startEnd.Rows.Add(row);
-        }
-        foreach (var (kind, id) in Refs(q.Ends))
-        {
-            var row = StartEndRow(c, kind, id);
-            row.Text = "Ends: " + row.Text;
-            startEnd.Rows.Add(row);
-        }
-        page.Sections.Add(startEnd);
-
-        page.Sections.AddRange(ChainSections(c, q));
         return page;
     }
 
-    private static PageRow StartEndRow(PageContext c, EntityKind kind, int id)
+    private static string? GuideSource(char from) => from switch
+    {
+        'f' => Source.Forever,
+        'c' => Source.Classic,
+        _ => null,
+    };
+
+    /// <summary>"Rewards" (you get all) and "Choose one reward", each item with its kind; class differences noted.</summary>
+    private static void AddRewardSections(PageContext c, EntityPage page, int quest, QuestGuideData? guide)
+    {
+        var x = c.X;
+        string? NotOfferedTo(int item, bool choice)
+        {
+            if (guide is null || guide.ClassRewards.Count == 0) return null;
+            var missing = guide.ClassRewards.Where(kv => !(choice ? kv.Value.Choose : kv.Value.Get).Contains(item)).Select(kv => ItemTypes.ClassName(kv.Key)).ToList();
+            return missing.Count == 0 ? null : "not offered to " + string.Join(", ", missing);
+        }
+
+        PageRow RewardRow(int item, int count, bool choice)
+        {
+            var row = c.Row(EntityKind.Item, item, count > 1 ? $"×{count}" : null);
+            if (NotOfferedTo(item, choice) is { } note) row.Sub = row.Sub is null ? note : $"{row.Sub} · {note}";
+            return row;
+        }
+
+        var classicNote = guide?.RewardsFrom == 'c' ? "From Classic data; Forever may differ." : null;
+        if (guide is not null && (guide.Rewards.Count > 0 || guide.Choices.Count > 0))
+        {
+            if (guide.Rewards.Count > 0)
+            {
+                var get = new PageSection { Title = "Rewards", Kind = SectionKind.Loot, Note = classicNote };
+                foreach (var (item, count) in guide.Rewards) get.Rows.Add(RewardRow(item, count, false));
+                page.Sections.Add(get);
+            }
+            if (guide.Choices.Count > 0)
+            {
+                var choose = new PageSection { Title = "Choose one reward", Kind = SectionKind.Loot, Note = guide.Rewards.Count > 0 ? null : classicNote };
+                foreach (var (item, count) in guide.Choices) choose.Rows.Add(RewardRow(item, count, true));
+                page.Sections.Add(choose);
+            }
+        }
+        else if (x.QuestRewardItems.TryGetValue(quest, out var gear))
+        {
+            var section = new PageSection { Title = "Rewards", Kind = SectionKind.Loot, Note = "Gear players saw this quest give. The full reward list isn't known." };
+            foreach (var item in gear) section.Rows.Add(c.Row(EntityKind.Item, item));
+            page.Sections.Add(section);
+        }
+    }
+
+    /// <summary>The place to pick a quest up or hand it in, with where to find them.</summary>
+    private static PageRow PlaceRow(PageContext c, QuestData q, EntityKind kind, int id, string lead)
     {
         var row = c.Row(kind, id);
+        row.Lead = lead;
+        if (BestSpot(c, kind, id, q.Map) is { } s)
+        {
+            row.Spot = new PageSpot(s.Spot.Map, s.Spot.X, s.Spot.Y);
+            row.Sub = Where(c, s.Spot);
+            row.Tag = s.Source;
+        }
+        else if (kind == EntityKind.Item)
+        {
+            row.Sub = row.Sub is null ? "An item that starts the quest" : $"{row.Sub} · starts the quest";
+        }
+        return row;
+    }
+
+    /// <summary>One objective: what to do, how many, and where (for an item, where it comes from).</summary>
+    private static PageRow ObjectiveRow(PageContext c, QuestData q, string? objectiveText, EntityKind kind, int id, int count)
+    {
+        var row = c.Row(kind, id, count > 1 ? $"×{count}" : null);
+        row.Lead = kind switch
+        {
+            EntityKind.Npc => NpcObjectiveVerb(objectiveText, count),
+            EntityKind.Object => "Use",
+            _ => "Collect",
+        };
+
+        if (kind != EntityKind.Item)
+        {
+            if (BestSpot(c, kind, id, q.Map) is { } s)
+            {
+                row.Spot = new PageSpot(s.Spot.Map, s.Spot.X, s.Spot.Y);
+                row.Sub = Where(c, s.Spot);
+                row.Tag = s.Source;
+            }
+            return row;
+        }
+
+        // An item: its likeliest source that has a place on the map.
+        if (c.X.QuestItemSources.TryGetValue(id, out var sources))
+        {
+            foreach (var source in sources.OrderByDescending(s => s.Chance ?? -1))
+            {
+                if (BestSpot(c, source.Kind, source.Id, q.Map) is not { } s) continue;
+                var name = c.Name(source.Kind, source.Id) ?? source.Name ?? "a source";
+                row.Sub = source.Chance is > 0 ? $"From {name} · {Percent(source.Chance.Value)}" : $"From {name}";
+                row.Spot = new PageSpot(s.Spot.Map, s.Spot.X, s.Spot.Y);
+                row.Tag = source.Source;
+                return row;
+            }
+            if (sources.OrderByDescending(s => s.Chance ?? -1).FirstOrDefault() is { } first)
+            {
+                row.Sub = $"From {c.Name(first.Kind, first.Id) ?? first.Name ?? "a source"}";
+                row.Tag = first.Source;
+            }
+        }
+        return row;
+    }
+
+    /// <summary>"Kill", "Talk to" or both, read from the objective's own words.</summary>
+    private static string NpcObjectiveVerb(string? text, int count)
+    {
+        if (text is not null)
+        {
+            if (Regex.IsMatch(text, @"\b(kill|slay|destroy|defeat|hunt|slaughter|exterminate|eliminate)\b", RegexOptions.IgnoreCase)) return "Kill";
+            if (Regex.IsMatch(text, @"\b(speak|talk)\b", RegexOptions.IgnoreCase)) return count > 1 ? "Kill or talk to" : "Talk to";
+        }
+        return count > 1 ? "Kill" : "Kill or talk to";
+    }
+
+    /// <summary>Where a creature or object is: a place in the quest's own zone if it has one, else its first known place.</summary>
+    private static SpotOf? BestSpot(PageContext c, EntityKind kind, int id, int? preferMap)
+    {
         var spots = kind switch
         {
             EntityKind.Npc => c.X.NpcSpots.GetValueOrDefault(id),
             EntityKind.Object => c.X.ObjectSpots.GetValueOrDefault(id),
             _ => null,
         };
-        if (spots is { Count: > 0 })
-        {
-            var s = spots[0];
-            row.Detail = string.Create(CultureInfo.InvariantCulture, $"{c.X.ZoneName(s.Spot.Map) ?? "Map " + s.Spot.Map} {s.Spot.X:0.0}, {s.Spot.Y:0.0}");
-            row.Spot = new PageSpot(s.Spot.Map, s.Spot.X, s.Spot.Y);
-            row.Tag = s.Source;
-        }
-        else if (kind == EntityKind.Item)
-        {
-            row.Detail = "an item that starts the quest";
-        }
-        return row;
+        if (spots is not { Count: > 0 }) return null;
+        return (preferMap is int map ? spots.FirstOrDefault(s => s.Spot.Map == map) : null) ?? spots[0];
     }
 
     private static string? QuestType(string? flags)
@@ -706,6 +1038,7 @@ public static partial class ForeverDbImporter
 
         // Walk forward.
         var after = new Dictionary<int, (int Depth, string Relation)>();
+        var classQuests = new List<int>();
         queue.Enqueue((q.Id, 0));
         while (queue.Count > 0 && after.Count < MaxChain)
         {
@@ -714,6 +1047,13 @@ public static partial class ForeverDbImporter
             foreach (var (n, relation) in next)
             {
                 if (n == q.Id || before.ContainsKey(n) || after.ContainsKey(n) || !SameSide(n)) continue;
+                // On a quest anyone can do, quests for one class (the class letters after a starting quest) are
+                // listed apart, so the chain's part count is the same for everyone.
+                if (q.Classes == 0 && c.X.Quests[n].Classes != 0)
+                {
+                    if (!classQuests.Contains(n)) classQuests.Add(n);
+                    continue;
+                }
                 after[n] = (depth + 1, relation);
                 queue.Enqueue((n, depth + 1));
             }
@@ -723,9 +1063,9 @@ public static partial class ForeverDbImporter
             ? group.Keys.Where(k => k != q.Id && c.X.Quests.ContainsKey(k)).ToList()
             : new List<int>();
 
-        if (before.Count == 0 && after.Count == 0 && exclusive.Count == 0) yield break;
+        if (before.Count == 0 && after.Count == 0 && exclusive.Count == 0 && classQuests.Count == 0) yield break;
 
-        var chain = new PageSection { Title = "Quest chain" };
+        var chain = new PageSection { Title = "Quest chain", Kind = SectionKind.Progress };
         var classic = before.Values.Concat(after.Values).Any(v => v.Relation != "confirmed in Forever");
         if (classic)
             chain.Note = "Links come from Classic data unless marked \"confirmed in Forever\", so Forever may differ.";
@@ -741,7 +1081,21 @@ public static partial class ForeverDbImporter
         foreach (var (id, (depth, relation)) in after.OrderBy(a => a.Value.Depth).ThenBy(a => c.X.Quests[a.Key].Level))
             chain.Rows.Add(c.Row(EntityKind.Quest, id, c.QuestLine(id), AfterRelation(relation, depth), indent: Math.Min(depth - 1, 3)));
 
-        yield return chain;
+        for (var i = 0; i < chain.Rows.Count; i++) chain.Rows[i].Number = i + 1;
+        chain.Aside = $"Part {chain.Rows.FindIndex(row => row.Highlight) + 1} of {chain.Rows.Count}";
+        if (chain.Rows.Count > 1) yield return chain;
+
+        if (classQuests.Count > 0)
+        {
+            var section = new PageSection { Title = "Class quests that follow", Note = "Each class gets its own one of these after this quest." };
+            foreach (var id in classQuests.OrderBy(id => c.X.Quests[id].Classes))
+            {
+                var row = c.Row(EntityKind.Quest, id, c.X.Quests[id].Level > 0 ? c.X.Quests[id].Level.ToString(CultureInfo.InvariantCulture) : null);
+                row.Sub = ForeverDbIndex.ClassNames(c.X.Quests[id].Classes);
+                section.Rows.Add(row);
+            }
+            yield return section;
+        }
 
         if (exclusive.Count > 0)
         {
@@ -783,71 +1137,175 @@ public static partial class ForeverDbImporter
         var x = c.X;
         var page = NewPage(r);
         var zone = x.Zones.First(z => z.Id == r.Id);
-        if (zone.Lo > 0 && zone.Hi > 0) page.Facts.Add(new PageFact { Label = "Levels", Value = zone.Lo == zone.Hi ? $"{zone.Lo}" : $"{zone.Lo}-{zone.Hi}" });
-        if (ForeverDbIndex.SideName(zone.Side) is { } side) page.Facts.Add(new PageFact { Label = "Side", Value = side });
-        else if (string.Equals(zone.Side, "C", StringComparison.OrdinalIgnoreCase)) page.Facts.Add(new PageFact { Label = "Side", Value = "Contested" });
 
         // zoneData: "continent|side|src|lo-hi|loA-hiA,loH-hiH|new quests|quests A,H|flight nodes|dungeons|hubs|subzones"
         var zoneData = x.Table("zoneData")?.String((long)r.Id)?.Split('|');
-        if (zoneData is not null && ForeverDbIndex.ParseInt(ForeverDbIndex.At(zoneData, 5)) is > 0 and var newQuests)
-            page.Facts.Add(new PageFact { Label = "New Forever quests", Value = newQuests.ToString(CultureInfo.InvariantCulture) });
+        var newQuests = zoneData is null ? 0 : ForeverDbIndex.ParseInt(ForeverDbIndex.At(zoneData, 5));
+        var sideName = ForeverDbIndex.SideName(zone.Side) ?? (string.Equals(zone.Side, "C", StringComparison.OrdinalIgnoreCase) ? "Contested" : null);
 
-        if (x.QuestsByMap.TryGetValue(r.Id, out var quests))
-        {
-            var section = new PageSection { Title = "Quests that start here" };
-            foreach (var id in quests.OrderBy(id => x.Quests[id].Level).ThenBy(id => x.Quests[id].Title, StringComparer.OrdinalIgnoreCase))
-            {
-                var data = x.Quests[id];
-                var tags = new List<string>();
-                if (ForeverDbIndex.SideName(data.Side) is { } s) tags.Add(s);
-                if (data.IsNew) tags.Add("New in Forever");
-                section.Rows.Add(c.Row(EntityKind.Quest, id, data.Level > 0 ? $"Level {data.Level}" : null, tags.Count > 0 ? string.Join(" · ", tags) : null));
-            }
-            page.Sections.Add(section);
-        }
-
-        var instances = x.Instances.Values.Where(i => string.Equals(i.ZoneName, r.Name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (instances.Count > 0)
-        {
-            var section = new PageSection { Title = "Dungeons and raids" };
-            foreach (var inst in instances.OrderBy(i => i.LevelLo))
-                section.Rows.Add(c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? $"levels {inst.LevelLo}-{inst.LevelHi}" : null, inst.Kind == "raid" ? "Raid" : "Dungeon"));
-            page.Sections.Add(section);
-        }
-
-        if (x.RaresByMap.TryGetValue(r.Id, out var rares))
-        {
-            var section = new PageSection { Title = "Rare spawns" };
-            foreach (var id in rares.Distinct())
-                section.Rows.Add(c.Row(EntityKind.Npc, id, x.Rares.TryGetValue(id, out var rare) ? RareLabel(rare)["Rare".Length..].TrimStart(' ', '·') : null));
-            page.Sections.Add(section);
-        }
+        if (zone.Lo > 0 && zone.Hi > 0) page.Tags.Add(new PageTag { Text = $"Levels {LevelRange(zone.Lo, zone.Hi)}" });
+        if (sideName is not null) page.Tags.Add(new PageTag { Text = sideName, Tone = SideTone(zone.Side) is Tone.Muted ? Tone.Warning : SideTone(zone.Side) });
+        if (newQuests > 0) page.Tags.Add(new PageTag { Text = $"{newQuests} new in Forever", Tone = Tone.New });
 
         // Hubs: "Name~side~x~y~quests~lo~hi;..."
-        if (zoneData is not null && ForeverDbIndex.At(zoneData, 9) is { Length: > 0 } hubs)
+        var hubs = new List<(string Name, string Side, double X, double Y, int Count, int Lo, int Hi)>();
+        if (zoneData is not null && ForeverDbIndex.At(zoneData, 9) is { Length: > 0 } hubText)
         {
-            var section = new PageSection { Title = "Quest hubs" };
-            foreach (var hub in hubs.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var hub in hubText.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var p = hub.Split('~');
                 if (p.Length < 7) continue;
                 double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var hx);
                 double.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var hy);
-                var count = ForeverDbIndex.ParseInt(p[4]);
-                var lo = ForeverDbIndex.ParseInt(p[5]);
-                var hi = ForeverDbIndex.ParseInt(p[6]);
+                hubs.Add((p[0], p[1], hx, hy, ForeverDbIndex.ParseInt(p[4]), ForeverDbIndex.ParseInt(p[5]), ForeverDbIndex.ParseInt(p[6])));
+            }
+        }
+
+        // Each quest goes to the hub nearest the one who gives it, if that's close (HubRadius map units).
+        var quests = x.QuestsByMap.TryGetValue(r.Id, out var q0)
+            ? q0.Distinct().OrderBy(id => x.Quests[id].Level).ThenBy(id => x.Quests[id].Title, StringComparer.OrdinalIgnoreCase).ToList()
+            : new List<int>();
+        var byHub = hubs.Select(_ => new List<(int Quest, SpotOf? Spot)>()).ToList();
+        var elsewhere = new List<(int Quest, SpotOf? Spot)>();
+        foreach (var id in quests)
+        {
+            var start = Refs(x.Quests[id].Starts).Select(s => BestSpot(c, s.Item1, s.Item2, r.Id)).FirstOrDefault(s => s is not null && s.Spot.Map == r.Id);
+            var best = -1;
+            var bestDistance = HubRadius;
+            if (start is not null)
+            {
+                for (var i = 0; i < hubs.Count; i++)
+                {
+                    var d = Math.Sqrt(Math.Pow(hubs[i].X - start.Spot.X, 2) + Math.Pow(hubs[i].Y - start.Spot.Y, 2));
+                    if (d <= bestDistance) (best, bestDistance) = (i, d);
+                }
+            }
+            (best >= 0 ? byHub[best] : elsewhere).Add((id, start));
+        }
+
+        // Summary: how many quests, where most start, and the dungeons here.
+        var instances = x.Instances.Values.Where(i => string.Equals(i.ZoneName, r.Name, StringComparison.OrdinalIgnoreCase)).OrderBy(i => i.LevelLo).ToList();
+        var summary = new List<object?>();
+        if (quests.Count > 0)
+        {
+            summary.Add(hubs.Count > 0 ? $"{Plural(quests.Count, "quest")} from {Plural(hubs.Count, "hub")}." : $"{Plural(quests.Count, "quest")}.");
+            var top = byHub.Select((list, i) => (list.Count, i)).OrderByDescending(t => t.Count).FirstOrDefault();
+            if (hubs.Count > 1 && top.Count > 0) summary.Add($" Most start at {hubs[top.i].Name}.");
+        }
+        else if (zone.Lo > 0)
+        {
+            summary.Add($"A level {LevelRange(zone.Lo, zone.Hi)} zone.");
+        }
+        if (instances.Count > 0)
+        {
+            summary.Add(" ");
+            for (var i = 0; i < instances.Count; i++)
+            {
+                if (i > 0) summary.Add(i == instances.Count - 1 ? " and " : ", ");
+                summary.Add(LinkText(instances[i].Name, new PageLink(EntityKind.Instance, instances[i].Id)));
+            }
+            summary.Add(instances.Count == 1 ? " is here too." : " are here too.");
+        }
+        page.Summary = Sentence(summary.ToArray());
+
+        if (hubs.Count > 0 && Maps.ZoneMaps.For(r.Id) is not null)
+        {
+            var biggest = hubs.Max(h => h.Count);
+            page.Map = new PageMap { Map = r.Id };
+            foreach (var h in hubs) page.Map.Markers.Add(new PageMarker { X = h.X, Y = h.Y, Label = h.Name, Primary = h.Count == biggest });
+        }
+
+        PageRow QuestRow(int id, SpotOf? spot)
+        {
+            var data = x.Quests[id];
+            var row = c.Row(EntityKind.Quest, id, data.Level > 0 ? data.Level.ToString(CultureInfo.InvariantCulture) : null);
+            var sub = new List<string>();
+            if (sideName is "Contested" or null && ForeverDbIndex.SideName(data.Side) is { } s) sub.Add(s);
+            if (ForeverDbIndex.ClassNames(data.Classes) is { } classes) sub.Add(classes);
+            if (ChainLength(c, data) is >= 3 and var length) sub.Add($"chain of {length}");
+            row.Sub = sub.Count > 0 ? string.Join(" · ", sub) : null;
+            if (data.IsNew) row.Badge = "New";
+            if (spot is not null) row.Spot = new PageSpot(spot.Spot.Map, spot.Spot.X, spot.Spot.Y);
+            return row;
+        }
+
+        for (var i = 0; i < hubs.Count; i++)
+        {
+            if (byHub[i].Count == 0) continue;
+            var levels = byHub[i].Select(e => x.Quests[e.Quest].Level).Where(l => l > 0).ToList();
+            var section = new PageSection
+            {
+                Title = hubs[i].Name,
+                Aside = Plural(byHub[i].Count, "quest") + (hubs[i].Lo > 0 ? $" · levels {LevelRange(hubs[i].Lo, hubs[i].Hi)}" : levels.Count > 0 ? $" · levels {LevelRange(levels.Min(), levels.Max())}" : string.Empty),
+                ShowFirst = 6,
+            };
+            foreach (var (id, spot) in byHub[i]) section.Rows.Add(QuestRow(id, spot));
+            page.Sections.Add(section);
+        }
+        if (elsewhere.Count > 0)
+        {
+            var section = new PageSection
+            {
+                Title = hubs.Count > 0 ? $"Elsewhere in {r.Name}" : "Quests",
+                Aside = Plural(elsewhere.Count, "quest"),
+                ShowFirst = hubs.Count > 0 ? 6 : 12,
+            };
+            foreach (var (id, spot) in elsewhere) section.Rows.Add(QuestRow(id, spot));
+            page.Sections.Add(section);
+        }
+
+        // The side column: hubs, dungeons, rares.
+        if (hubs.Count > 0)
+        {
+            var section = new PageSection { Title = "Quest hubs", Side = true };
+            foreach (var h in hubs)
                 section.Rows.Add(new PageRow
                 {
-                    Text = p[0],
-                    Detail = $"{count} quests · levels {lo}-{hi}",
-                    Tag = p[1] switch { "a" => "Alliance", "h" => "Horde", _ => null },
-                    Spot = new PageSpot(r.Id, hx, hy),
+                    Text = h.Name,
+                    Detail = h.Lo > 0 ? LevelRange(h.Lo, h.Hi) : null,
+                    Tone = SideTone(h.Side) is Tone.Muted ? Tone.Default : SideTone(h.Side),
+                    Spot = new PageSpot(r.Id, h.X, h.Y),
                 });
+            page.Sections.Add(section);
+        }
+        if (instances.Count > 0)
+        {
+            var section = new PageSection { Title = instances.Count == 1 ? (instances[0].Kind == "raid" ? "Raid" : "Dungeon") : "Dungeons and raids", Side = true };
+            foreach (var inst in instances)
+                section.Rows.Add(c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null));
+            page.Sections.Add(section);
+        }
+        if (x.RaresByMap.TryGetValue(r.Id, out var rares))
+        {
+            var section = new PageSection { Title = "Rare spawns", Side = true, ShowFirst = 10 };
+            foreach (var id in rares.Distinct().OrderBy(id => x.Rares.TryGetValue(id, out var f) ? ForeverDbIndex.ParseInt(ForeverDbIndex.At(f, 1)) : 0))
+            {
+                var row = c.Row(EntityKind.Npc, id);
+                if (x.Rares.TryGetValue(id, out var rare) && ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 1)) is > 0 and var lo)
+                    row.Detail = LevelRange(lo, ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 2)));
+                section.Rows.Add(row);
             }
             page.Sections.Add(section);
         }
 
+        if (zone.Lo > 0 && zone.Hi > 0) page.Facts.Add(new PageFact { Label = "Levels", Value = LevelRange(zone.Lo, zone.Hi) });
+        if (sideName is not null) page.Facts.Add(new PageFact { Label = "Side", Value = sideName });
+        if (quests.Count > 0) page.Facts.Add(new PageFact { Label = "Quests", Value = quests.Count.ToString(CultureInfo.InvariantCulture) });
+        if (newQuests > 0) page.Facts.Add(new PageFact { Label = "New Forever quests", Value = newQuests.ToString(CultureInfo.InvariantCulture) });
+        page.Facts.Add(new PageFact { Label = "Map ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
         return page;
+    }
+
+    /// <summary>How close (in map units, 0-100) a quest giver must be to a hub to count as part of it.</summary>
+    private const double HubRadius = 6;
+
+    /// <summary>How many quests are in a quest's chain, counted as its own page counts them.</summary>
+    private static int ChainLength(PageContext c, QuestData q)
+    {
+        if (c.ChainLengths.TryGetValue(q.Id, out var known)) return known;
+        var length = ChainSections(c, q).FirstOrDefault(s => s.Kind == SectionKind.Progress)?.Rows.Count ?? 1;
+        c.ChainLengths[q.Id] = length;
+        return length;
     }
 
     private static EntityPage InstancePage(PageContext c, EntityRecord r)
@@ -855,38 +1313,109 @@ public static partial class ForeverDbImporter
         var x = c.X;
         var inst = x.Instances[r.Id];
         var page = NewPage(r);
-        page.Facts.Add(new PageFact { Label = "Type", Value = inst.Kind == "raid" ? "Raid" : "Dungeon" });
-        if (inst.Size > 0) page.Facts.Add(new PageFact { Label = "Group size", Value = $"{inst.Size} players" });
-        if (inst.LevelLo > 0) page.Facts.Add(new PageFact { Label = "Levels", Value = inst.LevelLo == inst.LevelHi ? $"{inst.LevelLo}" : $"{inst.LevelLo}-{inst.LevelHi}" });
-        if (inst.ZoneName is not null)
+        var kindName = inst.Kind == "raid" ? "Raid" : "Dungeon";
+
+        page.Tags.Add(new PageTag { Text = kindName, Tone = Tone.Accent });
+        if (inst.LevelLo > 0) page.Tags.Add(new PageTag { Text = $"Levels {LevelRange(inst.LevelLo, inst.LevelHi)}" });
+        if (inst.Size > 0) page.Tags.Add(new PageTag { Text = $"{inst.Size} players" });
+
+        // The entrance: "name^kind^map^x^y^zone^src^bosses" (the gear finder's instance list)
+        var entrance = x.Table("gfInst")?.String((long)r.Id)?.Split('^');
+        int? entranceMap = entrance is not null && ForeverDbIndex.ParseInt(ForeverDbIndex.At(entrance, 2)) is > 0 and var em ? em : null;
+        if (entranceMap is int map && Maps.ZoneMaps.For(map) is not null
+            && double.TryParse(ForeverDbIndex.At(entrance!, 3), NumberStyles.Float, CultureInfo.InvariantCulture, out var ex)
+            && double.TryParse(ForeverDbIndex.At(entrance!, 4), NumberStyles.Float, CultureInfo.InvariantCulture, out var ey))
         {
-            var fact = new PageFact { Label = "Zone", Value = inst.ZoneName };
-            if (c.ZoneByName.TryGetValue(inst.ZoneName, out var zone)) fact.Link = new PageLink(EntityKind.Zone, zone);
-            page.Facts.Add(fact);
+            page.Map = new PageMap { Map = map, Markers = { new PageMarker { X = ex, Y = ey, Label = $"{inst.Name} entrance", Primary = true } } };
         }
 
-        var bosses = new PageSection { Title = "Bosses and loot" };
+        var zoneName = inst.ZoneName ?? (entrance is not null && ForeverDbIndex.At(entrance, 5) is { Length: > 0 } z ? z : null);
+        PageLink? zoneLink = zoneName is not null && c.ZoneByName.TryGetValue(zoneName, out var zoneId) ? new PageLink(EntityKind.Zone, zoneId) : null;
+
+        // Summary: how many bosses, the last one, and where the entrance is.
+        var bossNames = inst.Bosses.Count > 0 ? inst.Bosses.Select(b => (b.Npc, b.Name)).ToList() : inst.BossNamesFromClient.Select(n => (Npc: 0, Name: n)).ToList();
+        if (bossNames.Count > 0)
+        {
+            var last = bossNames[^1];
+            PageLink? lastLink = last.Npc > 0 && c.Exists(EntityKind.Npc, last.Npc) ? new PageLink(EntityKind.Npc, last.Npc) : null;
+            page.Summary = Sentence(
+                bossNames.Count == 1 ? "1 boss: " : $"{bossNames.Count} bosses, ending with ",
+                LinkText(last.Name, lastLink),
+                zoneName is not null ? ". The entrance is in " : ".",
+                zoneName is not null ? LinkText(zoneName, zoneLink) : null,
+                zoneName is not null ? "." : null);
+        }
+
+        // One tab per boss: gear first, then recipes, then everything else.
         if (inst.Bosses.Count > 0)
         {
-            foreach (var (npc, bossName, loot) in inst.Bosses)
+            var tabs = new PageSection { Title = "Bosses", Kind = SectionKind.Tabs, Tabs = new List<PageTab>() };
+            for (var i = 0; i < inst.Bosses.Count; i++)
             {
+                var (npc, bossName, loot) = inst.Bosses[i];
                 var drops = ParseLoot(loot).OrderByDescending(d => d.Chance).ToList();
-                var row = npc > 0 ? c.Row(EntityKind.Npc, npc) : new PageRow();
-                row.Text = bossName;
-                row.Detail = drops.Count > 0 ? $"{drops.Count} items" : null;
-                bosses.Rows.Add(row);
-                foreach (var d in drops)
-                    bosses.Rows.Add(c.Row(EntityKind.Item, d.Item, DropDetail(d.Chance, d.Kills), d.Source, indent: 1));
-            }
-        }
-        else
-        {
-            foreach (var name in inst.BossNamesFromClient) bosses.Rows.Add(new PageRow { Text = name });
-            if (bosses.Rows.Count > 0) bosses.Note = "Boss order from the Forever client. Loot isn't known yet.";
-        }
-        page.Sections.Add(bosses);
+                var kills = drops.Count > 0 ? drops.Max(d => d.Kills) : 0;
+                var tab = new PageTab
+                {
+                    Title = bossName,
+                    Link = npc > 0 && c.Exists(EntityKind.Npc, npc) ? new PageLink(EntityKind.Npc, npc) : null,
+                    Note = $"Boss {i + 1} of {inst.Bosses.Count}" + (kills > 0 ? $" · {Plural(kills, "kill")} seen in Forever" : string.Empty),
+                };
 
-        if (inst.Quests.Count > 0) page.Sections.Add(QuestList(c, "Quests", inst.Quests.Where(q => x.Quests.ContainsKey(q))));
+                var gear = new PageSection { Title = "Gear", Kind = SectionKind.Loot };
+                var recipes = new PageSection { Title = "Recipes", Kind = SectionKind.Loot };
+                var other = new PageSection { Title = "Other drops", Kind = SectionKind.Loot, ShowFirst = 5 };
+                foreach (var d in drops)
+                {
+                    var row = c.Row(EntityKind.Item, d.Item, d.Chance > 0 ? Percent(d.Chance) : "chance unknown", d.Source);
+                    if (d.Chance > 0) row.Chance = d.Chance;
+                    var target = x.Gear.ContainsKey(d.Item) ? gear
+                        : IsRecipeItem(x, d.Item) ? recipes
+                        : other;
+                    target.Rows.Add(row);
+                }
+                if (drops.Count == 0) gear.Note = "Loot isn't known yet.";
+                tab.Sections.AddRange(new[] { gear, recipes, other }.Where(s => s.Rows.Count > 0 || s.Note is not null));
+                tabs.Tabs.Add(tab);
+            }
+            page.Sections.Add(tabs);
+        }
+        else if (inst.BossNamesFromClient.Count > 0)
+        {
+            var bosses = new PageSection { Title = "Bosses", Kind = SectionKind.Progress, Note = "Boss order from the Forever client. Loot isn't known yet." };
+            foreach (var name in inst.BossNamesFromClient) bosses.Rows.Add(new PageRow { Text = name, Number = bosses.Rows.Count + 1 });
+            page.Sections.Add(bosses);
+        }
+
+        // Quests, by side, in the side column.
+        var quests = inst.Quests.Where(q => x.Quests.ContainsKey(q)).Distinct().OrderBy(q => x.Quests[q].Level).ToList();
+        foreach (var (side, title) in new[] { ("a", "Quests · Alliance"), ("h", "Quests · Horde"), (string.Empty, "Quests") })
+        {
+            var list = quests.Where(q => (ForeverDbIndex.SideName(x.Quests[q].Side) is null ? string.Empty : x.Quests[q].Side!.Trim().ToLowerInvariant()) == side).ToList();
+            if (list.Count == 0) continue;
+            var section = new PageSection { Title = side.Length == 0 && quests.Count != list.Count ? "Quests · Both sides" : title, Side = true };
+            foreach (var id in list)
+            {
+                var row = c.Row(EntityKind.Quest, id);
+                if (ForeverDbIndex.ClassNames(x.Quests[id].Classes) is { } classes) row.Sub = classes;
+                if (x.Quests[id].Level > 0) row.Detail = x.Quests[id].Level.ToString(CultureInfo.InvariantCulture);
+                section.Rows.Add(row);
+            }
+            page.Sections.Add(section);
+        }
+
+        page.Facts.Add(new PageFact { Label = "Type", Value = kindName });
+        if (inst.Size > 0) page.Facts.Add(new PageFact { Label = "Group size", Value = $"{inst.Size} players" });
+        if (inst.LevelLo > 0) page.Facts.Add(new PageFact { Label = "Levels", Value = LevelRange(inst.LevelLo, inst.LevelHi) });
+        if (zoneName is not null) page.Facts.Add(new PageFact { Label = "Zone", Value = zoneName, Link = zoneLink });
+        if (bossNames.Count > 0)
+            page.Facts.Add(new PageFact
+            {
+                Label = "Last boss",
+                Value = bossNames[^1].Name,
+                Link = bossNames[^1].Npc > 0 && c.Exists(EntityKind.Npc, bossNames[^1].Npc) ? new PageLink(EntityKind.Npc, bossNames[^1].Npc) : null,
+            });
+        page.Facts.Add(new PageFact { Label = "Instance ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
         return page;
     }
 
@@ -900,6 +1429,15 @@ public static partial class ForeverDbImporter
 
         if (x.ClassSpells.TryGetValue(r.Id, out var spell))
         {
+            foreach (var cls in spell.Classes) page.Tags.Add(new PageTag { Text = cls });
+            if (spell.Rank.Length > 0) page.Tags.Add(new PageTag { Text = spell.Rank, Tone = Tone.Muted });
+            if (spell.Level > 0) page.Tags.Add(new PageTag { Text = $"Level {spell.Level}" });
+            var who = string.Join(" and ", spell.Classes);
+            page.Summary = spell.Quest is not null
+                ? Sentence($"A {who} spell, learned from the quest ",
+                    LinkText(spell.Quest, spell.QuestId > 0 && c.Exists(EntityKind.Quest, spell.QuestId) ? new PageLink(EntityKind.Quest, spell.QuestId) : null),
+                    spell.Level > 0 ? $" at level {spell.Level}." : ".")
+                : Sentence($"A {who} spell, learned from your class trainer" + (spell.Level > 0 ? $" at level {spell.Level}." : "."));
             page.Facts.Add(new PageFact { Label = spell.Classes.Count > 1 ? "Classes" : "Class", Value = string.Join(", ", spell.Classes) });
             if (spell.Level > 0) page.Facts.Add(new PageFact { Label = "Learned at level", Value = spell.Level.ToString(CultureInfo.InvariantCulture) });
             if (spell.Rank.Length > 0) page.Facts.Add(new PageFact { Label = "Rank", Value = spell.Rank });
@@ -932,6 +1470,21 @@ public static partial class ForeverDbImporter
 
         if (x.Recipes.TryGetValue(r.Id, out var recipe))
         {
+            page.Tags.Add(new PageTag { Text = recipe.Profession, Tone = Tone.Accent });
+            if (recipe.Skill > 0) page.Tags.Add(new PageTag { Text = $"Skill {recipe.Skill}" });
+            if (recipe.IsNew) page.Tags.Add(new PageTag { Text = "New in Forever", Tone = Tone.New });
+            if (StatusNote(recipe.Status) is { } status) page.Tags.Add(new PageTag { Text = status, Tone = Tone.Warning });
+            if (recipe.Makes > 0)
+            {
+                page.Summary = Sentence($"A {recipe.Profession} recipe that makes ",
+                    LinkText(c.Name(EntityKind.Item, recipe.Makes) ?? "an item not known yet", c.Exists(EntityKind.Item, recipe.Makes) ? new PageLink(EntityKind.Item, recipe.Makes) : null),
+                    recipe.MakesCount > 1 ? $" (×{recipe.MakesCount.ToString("0.#", CultureInfo.InvariantCulture)})." : ".");
+                page.TitleTone = ItemTone(x, recipe.Makes);
+            }
+            else if (recipe.Effect is not null)
+            {
+                page.Summary = Sentence($"A {recipe.Profession} recipe: {recipe.Effect.TrimEnd('.')}.");
+            }
             page.Facts.Add(new PageFact { Label = "Profession", Value = recipe.Profession });
             if (recipe.Skill > 0) page.Facts.Add(new PageFact { Label = "Skill needed", Value = recipe.Skill.ToString(CultureInfo.InvariantCulture) });
             if (recipe.Grey > 0)
@@ -1009,11 +1562,11 @@ public static partial class ForeverDbImporter
             if (recipe.Makes > 0)
             {
                 var count = recipe.MakesCount > 1 ? "×" + recipe.MakesCount.ToString("0.#", CultureInfo.InvariantCulture) : null;
-                page.Sections.Add(new PageSection { Title = "Makes", Rows = { ItemRow(recipe.Makes, count) } });
+                page.Sections.Add(new PageSection { Title = "Makes", Kind = SectionKind.Loot, Rows = { ItemRow(recipe.Makes, count) } });
             }
             if (recipe.Reagents.Count > 0)
             {
-                var section = new PageSection { Title = "Reagents" };
+                var section = new PageSection { Title = "Reagents", Kind = SectionKind.Loot };
                 foreach (var (item, count) in recipe.Reagents)
                 {
                     var row = ItemRow(item, $"×{count}");

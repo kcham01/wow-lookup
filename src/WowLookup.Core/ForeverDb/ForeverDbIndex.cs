@@ -122,7 +122,7 @@ internal sealed record ChanceSource(EntityKind Kind, int Id, string? Name, doubl
 /// When several files know the same thing, the most trustworthy wins:
 /// what players saw in Forever, then QuestieDB's Forever data, then Classic data.
 /// </summary>
-internal sealed class ForeverDbIndex
+internal sealed partial class ForeverDbIndex
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly Dictionary<string, object> _data;
@@ -178,10 +178,12 @@ internal sealed class ForeverDbIndex
         _data = data;
         IndexZones();
         IndexItems();
+        IndexGear();
         IndexNpcs();
         IndexObjects();
         IndexInstances();
         IndexQuests();
+        IndexQuestGuide();
         IndexSpells();
         IndexVendors();
         IndexDropSources();

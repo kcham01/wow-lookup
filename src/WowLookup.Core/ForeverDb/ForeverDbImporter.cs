@@ -29,7 +29,7 @@ public static partial class ForeverDbImporter
     private static readonly string[] Files =
     {
         "Atlas", "Zones", "Dungeons", "Loot", "LootCommunity", "Items", "SearchNames", "NPCs", "Rares", "Recipes", "Spells",
-        "QuestForever", "QuestQuestie", "QuestClassic", "QuestRates", "Quests", "Market",
+        "QuestForever", "QuestQuestie", "QuestClassic", "QuestRates", "Quests", "Market", "Gear", "GearSources", "QuestGuide",
     };
 
     public static ImportResult Import(string folder, IProgress<string>? progress = null, CancellationToken cancellationToken = default)

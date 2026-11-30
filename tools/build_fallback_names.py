@@ -7,7 +7,12 @@ This reads QuestieDB's Classic and Forever item, NPC and object tables and write
 
     <kind>\t<id>\t<name>      kind: i item, n npc, o object
 
-Forever names win over Classic names. Season of Discovery's names (QuestieDB's src/corrections/Sod
+Forever names win over Classic names. Items also get their kind from the same tables:
+
+    ic\t<item>\t<class>:<subclass>:<required level>
+
+(Quest rewards are not taken from here: Forever changed many, and ForeverDB's quest guide has Forever's own.)
+ Season of Discovery's names (QuestieDB's src/corrections/Sod
 base tables) are written separately, as si / sn / so, because the app only uses them for things that
 are still Season of Discovery leftovers in Forever's files. Usage:
 
@@ -74,6 +79,47 @@ def read_sod(path: Path) -> dict[int, str]:
     return names
 
 
+def split_fields(body: str) -> list[str]:
+    """A Lua row's top-level fields: commas inside {...} or quotes don't split."""
+    fields, depth, quote, start, i = [], 0, None, 0, 0
+    while i < len(body):
+        ch = body[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            fields.append(body[start:i].strip())
+            start = i + 1
+        i += 1
+    fields.append(body[start:].strip())
+    return fields
+
+
+ITEM_ROW = re.compile(r"^\[(\d+)\] = \{(.*)\},?\s*$", re.M)
+
+
+def read_item_kinds(path: Path) -> dict[int, str]:
+    """item -> "class:subclass:required level" """
+    extras = {}
+    for match in ITEM_ROW.finditer(path.read_text(encoding="utf-8")):
+        f = split_fields(match.group(2))
+        def at(i):
+            return f[i - 1] if len(f) >= i else "nil"
+        def num(i):
+            v = at(i)
+            return v if re.fullmatch(r"-?\d+", v) else ""
+        extras[int(match.group(1))] = f"{num(12)}:{num(13)}:{num(10)}"
+    return extras
+
+
 def main() -> None:
     questie = Path(sys.argv[1])
     out = Path(sys.argv[2])
@@ -95,6 +141,13 @@ def main() -> None:
                 continue
             rows.append(f"s{kind}\t{id_}\t{name}")
         print(f"{stem} (Season of Discovery): {len(sod)} names")
+
+    kinds = read_item_kinds(questie / "data" / "Classic" / "classicItemDB.lua")
+    kinds.update(read_item_kinds(questie / "data" / "Forever" / "foreverItemDB.lua"))
+    for id_, kind in sorted(kinds.items()):
+        if kind != "::":
+            rows.append(f"ic\t{id_}\t{kind}")
+    print(f"Item kinds: {len(kinds)}")
 
     commit = subprocess.run(["git", "-C", str(questie), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     header = f"# QuestieDB {commit} (GPL-3.0, https://github.com/Questie/QuestieDB)\n"

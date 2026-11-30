@@ -9,7 +9,68 @@ public sealed record PageLink(EntityKind Kind, int Id);
 /// <summary>A place on a zone map, for the map panel.</summary>
 public sealed record PageSpot(int Map, double X, double Y);
 
-/// <summary>One short fact at the top of a page, e.g. "Level: 30".</summary>
+/// <summary>
+/// How a piece of text is coloured: item qualities as the game colours them, the factions, "new in Forever",
+/// the accent for the current step, and quiet text.
+/// </summary>
+public enum Tone
+{
+    Default = 0,
+    Muted,
+    Accent,
+    New,
+    Alliance,
+    Horde,
+    Warning,
+    Poor,
+    Common,
+    Uncommon,
+    Rare,
+    Epic,
+    Legendary,
+}
+
+/// <summary>A small label at the top of a page, e.g. "Level 18" or "Alliance".</summary>
+public sealed class PageTag
+{
+    public string Text { get; set; } = string.Empty;
+    public Tone Tone { get; set; }
+}
+
+/// <summary>A piece of the page's one-sentence summary; linked pieces open their page.</summary>
+public sealed class PageText
+{
+    public string Text { get; set; } = string.Empty;
+    public PageLink? Link { get; set; }
+}
+
+/// <summary>A big number on an item page, e.g. "+3 Stamina".</summary>
+public sealed class PageStat
+{
+    public string Label { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
+    public Tone Tone { get; set; }
+}
+
+/// <summary>A named point on a page's map.</summary>
+public sealed class PageMarker
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The most important point (drawn in the accent colour).</summary>
+    public bool Primary { get; set; }
+}
+
+/// <summary>A zone map shown large near the top of a page, with its points.</summary>
+public sealed class PageMap
+{
+    public int Map { get; set; }
+    public List<PageMarker> Markers { get; set; } = new();
+}
+
+/// <summary>One short fact, e.g. "Level: 30". Shown in the column beside the page.</summary>
 public sealed class PageFact
 {
     public string Label { get; set; } = string.Empty;
@@ -40,6 +101,46 @@ public sealed class PageRow
 
     /// <summary>A map location, when the line is a place.</summary>
     public PageSpot? Spot { get; set; }
+
+    /// <summary>The line's colour: an item's quality, or "new".</summary>
+    public Tone Tone { get; set; }
+
+    /// <summary>A second, quieter line under the text, e.g. "One-hand sword" or "Sentinel Hill, Westfall · 56.3, 47.5".</summary>
+    public string? Sub { get; set; }
+
+    /// <summary>A small word above the text, e.g. "Pick up from" on a quest step.</summary>
+    public string? Lead { get; set; }
+
+    /// <summary>A chance in percent, drawn as a bar.</summary>
+    public double? Chance { get; set; }
+
+    /// <summary>A step or part number, drawn in a circle.</summary>
+    public int? Number { get; set; }
+
+    /// <summary>A short badge, e.g. "New" or "chain of 7".</summary>
+    public string? Badge { get; set; }
+}
+
+/// <summary>How a section is drawn.</summary>
+public enum SectionKind
+{
+    /// <summary>Plain rows.</summary>
+    List = 0,
+
+    /// <summary>Numbered steps, each with a small map when it's a place (where to go for a quest).</summary>
+    Steps,
+
+    /// <summary>A strip of parts, one per row, with the current one lit (a quest chain).</summary>
+    Progress,
+
+    /// <summary>Items with a coloured icon, their kind and a drop-chance bar.</summary>
+    Loot,
+
+    /// <summary>One tab per entry in <see cref="PageSection.Tabs"/> (a dungeon's bosses).</summary>
+    Tabs,
+
+    /// <summary>Short words side by side, e.g. the classes that can use an item.</summary>
+    Chips,
 }
 
 public sealed class PageSection
@@ -49,22 +150,68 @@ public sealed class PageSection
     /// <summary>A sentence under the title, e.g. "Players found 608 sources; the most likely are shown."</summary>
     public string? Note { get; set; }
 
+    public SectionKind Kind { get; set; }
+
+    /// <summary>A quiet line beside the title, e.g. "17 quests · levels 12–17".</summary>
+    public string? Aside { get; set; }
+
+    /// <summary>Drawn in the column beside the page, under the facts (zone hubs, a dungeon's quests).</summary>
+    public bool Side { get; set; }
+
+    /// <summary>Show this many rows and a "Show all" button for the rest; 0 shows everything.</summary>
+    public int ShowFirst { get; set; }
+
     public List<PageRow> Rows { get; set; } = new();
+
+    /// <summary>For <see cref="SectionKind.Tabs"/>: each tab, with its own sections.</summary>
+    public List<PageTab>? Tabs { get; set; }
 }
 
-/// <summary>Everything shown on one page: the title, short facts, then sections in reading order.</summary>
+/// <summary>One tab of a tabbed section, e.g. one boss and its loot.</summary>
+public sealed class PageTab
+{
+    public string Title { get; set; } = string.Empty;
+    public PageLink? Link { get; set; }
+
+    /// <summary>A quiet line under the tab's heading, e.g. "Boss 2 of 8 · 31 kills seen in Forever".</summary>
+    public string? Note { get; set; }
+
+    public List<PageSection> Sections { get; set; } = new();
+}
+
+/// <summary>Everything shown on one page: tags, the title, a one-sentence summary, then sections in reading order.</summary>
 public sealed class EntityPage
 {
     public EntityKind Kind { get; set; }
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Subtitle { get; set; }
+
+    /// <summary>The title's colour, e.g. an item's quality.</summary>
+    public Tone TitleTone { get; set; }
+
+    /// <summary>Draw an item icon beside the title, framed in the title's colour.</summary>
+    public bool ShowIcon { get; set; }
+
+    public List<PageTag> Tags { get; set; } = new();
+
+    /// <summary>One plain sentence answering the page's main question.</summary>
+    public List<PageText> Summary { get; set; } = new();
+
+    public List<PageStat> Stats { get; set; } = new();
+
+    /// <summary>A zone map near the top, e.g. a zone's quest hubs.</summary>
+    public PageMap? Map { get; set; }
+
+    /// <summary>Short facts, shown in the column beside the page.</summary>
     public List<PageFact> Facts { get; set; } = new();
+
     public List<PageSection> Sections { get; set; } = new();
 
     private static readonly JsonSerializerOptions Json = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault,
+        Converters = { new JsonStringEnumConverter() },
     };
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);

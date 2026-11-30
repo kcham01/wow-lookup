@@ -26,6 +26,9 @@ internal sealed class FallbackNames
     public Dictionary<int, string> SeasonOfDiscoveryNpcs { get; } = new();
     public Dictionary<int, string> SeasonOfDiscoveryObjects { get; } = new();
 
+    /// <summary>An item's class, subclass and required level from QuestieDB (for items the gear data doesn't cover).</summary>
+    public Dictionary<int, (int Class, int Subclass, int RequiredLevel)> ItemKinds { get; } = new();
+
     /// <summary>Which QuestieDB commit the names came from (the file's first line).</summary>
     public string Origin { get; private set; } = string.Empty;
 
@@ -46,6 +49,17 @@ internal sealed class FallbackNames
             }
             var parts = line.Split('\t');
             if (parts.Length != 3 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) continue;
+            if (parts[0] == "ic")
+            {
+                var k = parts[2].Split(':');
+                if (k.Length == 3 && int.TryParse(k[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var cls))
+                {
+                    int.TryParse(k[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sub);
+                    int.TryParse(k[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var level);
+                    names.ItemKinds.TryAdd(id, (cls, sub, level));
+                }
+                continue;
+            }
             var target = parts[0] switch
             {
                 "i" => names.Items,

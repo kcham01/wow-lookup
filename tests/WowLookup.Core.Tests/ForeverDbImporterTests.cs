@@ -95,7 +95,7 @@ public sealed class ForeverDbImporterTests : IDisposable
             """);
 
         Write("QuestQuestie", """
-            ns.qqQuests = {[7]="||||||||||", [614]="The Captain's Chest|51|35|333|||i3932:1|cla||r|a"}
+            ns.qqQuests = {[7]="||||||c6:10||||", [614]="The Captain's Chest|51|35|333|||i3932:1|cla||r|a"}
             ns.qqNpc = {[6]="|nn3402", [30]="Forest Spider|nn0ez6"}
             ns.qqObj = {[31]="|npn6w4"}
             ns.qqByMap = {}
@@ -111,6 +111,32 @@ public sealed class ForeverDbImporterTests : IDisposable
 
         Write("Quests", """
             ns.newQuests = {{91741,"Nibbled-On Book",2,"Elwynn Forest",0,0,0,""}}
+            """);
+
+        // Gear: Thunderfury (one-hand sword: agility, stamina, fire and nature resistance, and a stat number the page doesn't name).
+        Write("Gear", """
+            ns.gear = {[19019]="13;2;7;60;3:5,7:8,51:8,55:9,999:1;618;0",[38]="4;4;1;0;;0;0"}
+            ns.prof = {WARRIOR={armor={[1]=1,[2]=1,[3]=1,[4]=40,[6]=1},weapon={[7]=1,[8]=1},dw=20},PRIEST={armor={[1]=1},weapon={[4]=1,[10]=1}},MAGE={armor={[1]=1},weapon={[7]=1,[10]=1}}}
+            """);
+
+        Write("GearSources", """
+            ns.gfItemText = [==[
+            eob|Thunderfury, Blessed Blade of the Windseeker|weapon|s||||q^7787^Rise, Thunderfury!^60^^s
+            ]==]
+            ns.gfInst = {[33]="Shadowfang Keep^dungeon^1421^44.72^67.77^Silverpine Forest^f^Rethilgore"}
+            """);
+
+        // The quest guide: Kobold Camp Cleanup gives XP, money and reputation, and a choice of two items.
+        Write("QuestGuide", """
+            ns.qgS = {
+            "Elwynn Forest",
+            "Stormwind",
+            "Your first task is one of cleansing, adventurer.",
+            }
+            ns.qgQuests = {
+            [7]="1|3||ff|25|f|170:1||117 38|f|2:250||92479f||||WARRIOR=/117 38;PRIEST=/117",
+            }
+            ns.qgItems = {[117]="Tough Jerky|1",[38]="Recruit's Shirt|1"}
             """);
     }
 
@@ -336,9 +362,79 @@ public sealed class ForeverDbImporterTests : IDisposable
             """);
         var result = Import();
         Assert.Equal("Level 1 · Alliance · Warrior", Find(result, EntityKind.Quest, 3100).Subtitle);
-        // Quest 3100 needs Kobold Camp Cleanup (7), so it shows after it in 7's chain.
-        var chain = Assert.Single(Page(result, EntityKind.Quest, 7).Sections, s => s.Title == "Quest chain");
-        Assert.Contains(chain.Rows, r => r.Link == new Pages.PageLink(EntityKind.Quest, 3100) && r.Tag == "needs this quest");
+        // Quest 3100 needs Kobold Camp Cleanup (7), which anyone can do, so it's listed with the class quests that follow.
+        var page = Page(result, EntityKind.Quest, 7);
+        var classQuests = Assert.Single(page.Sections, s => s.Title == "Class quests that follow");
+        Assert.Contains(classQuests.Rows, r => r.Link == new Pages.PageLink(EntityKind.Quest, 3100) && r.Sub == "Warrior");
+        Assert.DoesNotContain(page.Sections.Where(s => s.Title == "Quest chain").SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Quest, 3100));
+    }
+
+    [Fact]
+    public void Quest_page_reads_like_a_guide()
+    {
+        var page = Page(Import(), EntityKind.Quest, 7);
+        Assert.Contains(page.Tags, t => t.Text == "Level 2");
+        Assert.Contains(page.Tags, t => t.Text == "Alliance" && t.Tone == Pages.Tone.Alliance);
+
+        // The objective is the summary, with the people in it linked.
+        Assert.Equal("Kill 10 Kobold Vermin, then return to Marshal McBride.", string.Concat(page.Summary.Select(t => t.Text)));
+        Assert.Contains(page.Summary, t => t.Text == "Marshal McBride" && t.Link == new Pages.PageLink(EntityKind.Npc, 197));
+
+        // Steps: pick up, kill, turn in, numbered.
+        var steps = Assert.Single(page.Sections, s => s.Kind == Pages.SectionKind.Steps);
+        Assert.Equal(new[] { "Pick up from", "Kill", "Turn in to" }, steps.Rows.Select(r => r.Lead));
+        Assert.Equal(new int?[] { 1, 2, 3 }, steps.Rows.Select(r => r.Number));
+        Assert.Equal("×10", steps.Rows[1].Detail);
+
+        // What the quest guide adds: XP, money, reputation, the quest text and the rewards.
+        Assert.Contains(page.Stats, s => s.Label == "Experience at level 1" && s.Value == "170 XP");
+        Assert.Contains(page.Stats, s => s.Label == "Money" && s.Value == "25c");
+        Assert.Contains(page.Stats, s => s.Label == "Stormwind" && s.Value == "+250 reputation");
+        Assert.Equal("Your first task is one of cleansing, adventurer.", Assert.Single(page.Sections, s => s.Title == "Quest text").Note);
+        var choose = Assert.Single(page.Sections, s => s.Title == "Choose one reward");
+        Assert.Equal(Pages.SectionKind.Loot, choose.Kind);
+        Assert.Equal(new[] { "Tough Jerky", "Recruit's Shirt" }, choose.Rows.Select(r => r.Text));
+        Assert.Equal(Pages.Tone.Common, choose.Rows[0].Tone);
+        Assert.True(choose.Rows[1].Sub?.Contains("not offered to Priest") == true);
+        Assert.False(choose.Rows[0].Sub?.Contains("not offered") == true);
+    }
+
+    [Fact]
+    public void Item_page_shows_quality_stats_and_who_can_use_it()
+    {
+        var result = Import();
+        var page = Page(result, EntityKind.Item, 19019);
+        Assert.Equal(Pages.Tone.Legendary, page.TitleTone);
+        Assert.True(page.ShowIcon);
+        Assert.Contains(page.Tags, t => t.Text == "Legendary");
+        Assert.Contains(page.Tags, t => t.Text == "One-hand sword");
+        Assert.Contains(page.Tags, t => t.Text == "Requires level 60");
+        Assert.Contains(page.Stats, s => s.Label == "Damage per second" && s.Value == "61.8");
+        Assert.Contains(page.Stats, s => s.Label == "Agility" && s.Value == "+5");
+        Assert.Contains(page.Stats, s => s.Label == "Fire resistance" && s.Value == "+8");
+        Assert.Contains(page.Stats, s => s.Label == "Nature resistance" && s.Value == "+9");
+        Assert.Contains(page.Facts, f => f.Label == "Effects");   // stat 999 isn't named, so the page says there's more
+
+        // Swords: warriors and mages, not priests.
+        var who = Assert.Single(page.Sections, s => s.Title == "Who can use it");
+        Assert.True(who.Side);
+        Assert.Equal(new[] { "Warrior", "Mage" }, who.Rows.Select(r => r.Text));
+
+        // Shirts: anyone, so no list.
+        Assert.DoesNotContain(Page(result, EntityKind.Item, 38).Sections, s => s.Title == "Who can use it");
+
+        // The reward list names the quest; the item page says so.
+        Assert.Contains(Page(result, EntityKind.Item, 117).Sections, s => s.Title == "Quest reward" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Quest, 7)));
+    }
+
+    [Fact]
+    public void Dungeon_page_has_its_entrance_on_the_map()
+    {
+        var page = Page(Import(), EntityKind.Instance, 33);
+        Assert.Contains(page.Tags, t => t.Text == "Dungeon");
+        Assert.Equal(1421, page.Map?.Map);
+        Assert.Equal(44.72, Assert.Single(page.Map!.Markers).X);
+        Assert.Contains(page.Summary, t => t.Text == "Silverpine Forest");
     }
 
     private static Pages.EntityPage Page(ImportResult result, EntityKind kind, int id) =>
