@@ -158,7 +158,7 @@ public sealed class MainViewModel : ObservableObject
     public string ClassesCount => CountText(EntityKind.Class, "class", "classes");
     public string ProfessionsCount => CountText(EntityKind.Profession, "profession");
 
-    private IReadOnlyDictionary<EntityKind, int> _counts = new Dictionary<EntityKind, int>();
+    private IReadOnlyDictionary<EntityKind, long> _counts = new Dictionary<EntityKind, long>();
 
     private string CountText(EntityKind kind, string one, string? many = null)
     {
