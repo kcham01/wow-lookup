@@ -22,10 +22,14 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel(database, path);
         DataContext = _viewModel;
         _viewModel.PageOpened += (_, _) => ScrollPageToTop();
+        _viewModel.Map.Shown += (_, _) => ResetMapView();
+        SizeChanged += (_, _) => SizeMapPanel();
+        Loaded += (_, _) => SizeMapPanel();
 
         Loaded += async (_, _) =>
         {
             SearchBox.Focus();
+            _ = _viewModel.DownloadMapsAsync();
             await _viewModel.Import.CheckForUpdatesAsync();
         };
     }
@@ -119,6 +123,89 @@ public partial class MainWindow : Window
                 break;
         }
         if (e.Handled) CommandManager.InvalidateRequerySuggested();
+    }
+
+    // ---------------------------------------------------------------- the map
+
+    /// <summary>How big pins are drawn: the inverse of the map's zoom, so they stay the same size on screen.</summary>
+    public static readonly DependencyProperty PinScaleProperty =
+        DependencyProperty.Register(nameof(PinScale), typeof(double), typeof(MainWindow), new PropertyMetadata(1.0));
+
+    public double PinScale
+    {
+        get => (double)GetValue(PinScaleProperty);
+        set => SetValue(PinScaleProperty, value);
+    }
+
+    private const double MaxZoom = 8;
+    private Point? _dragFrom;
+    private Point _panAtDrag;
+
+    /// <summary>The map takes about half the page area, within sensible limits.</summary>
+    private void SizeMapPanel()
+    {
+        var room = ActualWidth - 220;   // less the sidebar
+        MapPanel.Width = Math.Clamp(room * 0.48, 360, 960);
+    }
+
+    private void ResetMapView()
+    {
+        MapZoom.ScaleX = MapZoom.ScaleY = 1;
+        MapPan.X = MapPan.Y = 0;
+        PinScale = 1;
+    }
+
+    private void MapFrame_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var old = MapZoom.ScaleX;
+        var zoom = Math.Clamp(old * (e.Delta > 0 ? 1.25 : 0.8), 1, MaxZoom);
+        if (zoom == old) return;
+        // Keep the point under the mouse where it is.
+        var at = e.GetPosition(MapFrame);
+        MapPan.X = at.X - (at.X - MapPan.X) * zoom / old;
+        MapPan.Y = at.Y - (at.Y - MapPan.Y) * zoom / old;
+        MapZoom.ScaleX = MapZoom.ScaleY = zoom;
+        PinScale = 1 / zoom;
+        KeepMapInView();
+        e.Handled = true;
+    }
+
+    private void MapFrame_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            ResetMapView();
+            e.Handled = true;
+            return;
+        }
+        _dragFrom = e.GetPosition(MapFrame);
+        _panAtDrag = new Point(MapPan.X, MapPan.Y);
+        MapFrame.CaptureMouse();
+    }
+
+    private void MapFrame_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragFrom is not { } from) return;
+        var now = e.GetPosition(MapFrame);
+        MapPan.X = _panAtDrag.X + now.X - from.X;
+        MapPan.Y = _panAtDrag.Y + now.Y - from.Y;
+        KeepMapInView();
+    }
+
+    private void MapFrame_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragFrom = null;
+        MapFrame.ReleaseMouseCapture();
+    }
+
+    /// <summary>Don't let the map be dragged off the panel.</summary>
+    private void KeepMapInView()
+    {
+        var zoom = MapZoom.ScaleX;
+        var w = MapView.ActualWidth;
+        var h = MapView.ActualHeight;
+        MapPan.X = Math.Clamp(MapPan.X, w - w * zoom, 0);
+        MapPan.Y = Math.Clamp(MapPan.Y, h - h * zoom, 0);
     }
 
     private void ScrollPageToTop()

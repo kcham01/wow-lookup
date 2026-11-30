@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Threading;
+using WowLookup.App.Maps;
 using WowLookup.Core;
 using WowLookup.Core.Pages;
 
@@ -61,8 +62,49 @@ public sealed class MainViewModel : ObservableObject
 
         Import = new DataImportViewModel(database, databasePath, OnDataImported);
 
+        _maps = new MapLibrary(Path.Combine(AppPaths.DataFolder, "Maps"));
+        Map = new MapPanelViewModel(_maps);
+        ShowOnMapCommand = new RelayCommand<PageRowLine>(line =>
+        {
+            if (line is not null && CurrentPage is not null) Map.Show(CurrentPage, line);
+        });
+        RefreshMapsText();
+
         SelectedSection = Sections[0];
         RefreshStatus();
+    }
+
+    private readonly MapLibrary _maps;
+    private string _mapsText = string.Empty;
+
+    /// <summary>The map beside a page.</summary>
+    public MapPanelViewModel Map { get; }
+
+    /// <summary>Show a place from the page on the map.</summary>
+    public RelayCommand<PageRowLine> ShowOnMapCommand { get; }
+
+    /// <summary>How many zone maps are saved for offline use.</summary>
+    public string MapsText
+    {
+        get => _mapsText;
+        private set => SetProperty(ref _mapsText, value);
+    }
+
+    private void RefreshMapsText()
+    {
+        var saved = _maps.SavedCount;
+        var total = _maps.TotalCount;
+        MapsText = saved >= total
+            ? $"Zone maps: all {total} saved for offline use."
+            : $"Zone maps: {saved} of {total} saved. The rest download from Warcraft Wiki while you're online, once each.";
+    }
+
+    /// <summary>Download the zone maps not saved yet, in the background.</summary>
+    public async Task DownloadMapsAsync()
+    {
+        if (_maps.SavedCount >= _maps.TotalCount) return;
+        await _maps.DownloadMissingAsync(new Progress<string>(text => MapsText = text));
+        RefreshMapsText();
     }
 
     /// <summary>Finding and importing ForeverDB.</summary>
@@ -308,6 +350,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         CurrentPage = new PageViewModel(page);
+        Map.Close();
         _leftPageByBack = false;
         Mode = ViewMode.Page;
         PageOpened?.Invoke(this, EventArgs.Empty);
@@ -347,7 +390,6 @@ public sealed class MainViewModel : ObservableObject
         ShowPage(_history[_historyIndex], addToHistory: false);
     }
 
-    /// <summary>Where the app keeps its database: %LocalAppData%\WowLookup\lookup.db.</summary>
-    public static string DefaultDatabasePath() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WowLookup", "lookup.db");
+    /// <summary>Where the app keeps its database: next to the exe (see <see cref="AppPaths"/>).</summary>
+    public static string DefaultDatabasePath() => AppPaths.DatabasePath;
 }

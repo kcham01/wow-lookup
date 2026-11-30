@@ -88,7 +88,12 @@
                     <TextBlock Text="{Binding Text}" FontSize="14" TextWrapping="Wrap"
                                Visibility="{Binding IsText, Converter={StaticResource ShowWhenTrue}}" />
                     <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="13" Margin="16,0,0,0" VerticalAlignment="Center"
-                               Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                               Visibility="{Binding HasPlainDetail, Converter={StaticResource ShowWhenTrue}}" />
+                    <Button Grid.Column="1" Content="{Binding Detail}" Style="{StaticResource LinkButton}" FontSize="13"
+                            Margin="16,0,0,0" VerticalAlignment="Center" ToolTip="Show on the map"
+                            Command="{Binding DataContext.ShowOnMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"
+                            Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}" />
                     <TextBlock Grid.Column="2" Text="{Binding Tag}" Style="{StaticResource QuietText}" Margin="16,0,0,0"
                                VerticalAlignment="Center" MinWidth="110" TextAlignment="Right"
                                Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
@@ -214,9 +219,15 @@
                 </ListBox>
             </DockPanel>
 
-            <!-- A page: one virtualised list of lines, so long pages stay quick -->
+            <!-- A page, with the map beside it once a place on the page is clicked -->
+            <Grid Visibility="{Binding IsPageView, Converter={StaticResource ShowWhenTrue}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- One virtualised list of lines, so long pages stay quick -->
             <ItemsControl x:Name="PageLines"
-                          Visibility="{Binding IsPageView, Converter={StaticResource ShowWhenTrue}}"
                           ItemsSource="{Binding CurrentPage.Lines}"
                           VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling"
@@ -239,6 +250,105 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
+
+            <!-- The map: hidden until a place is clicked -->
+            <Border x:Name="MapPanel" Grid.Column="1" DataContext="{Binding Map}"
+                    Visibility="{Binding IsOpen, Converter={StaticResource ShowWhenTrue}}"
+                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                <DockPanel Margin="14,12,14,14">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Content="✕" Style="{StaticResource NavButton}" Width="32" Height="32" HorizontalAlignment="Right"
+                                Command="{Binding CloseCommand}" ToolTip="Close the map" AutomationProperties.Name="Close the map" />
+                    </Grid>
+
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource QuietText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="Wheel to zoom, drag to move, double-click to see the whole zone. Map: Warcraft Wiki." />
+
+                    <!-- The places on the map, numbered like the pins -->
+                    <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Pins}" Margin="0,10,0,0" MaxHeight="180">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter /></ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MapPin}">
+                                <TextBlock x:Name="Line" FontSize="13" TextWrapping="Wrap" Margin="0,1">
+                                    <Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                                    <Run Text="  " /><Run Text="{Binding Label, Mode=OneWay}" />
+                                    <Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{StaticResource QuietTextBrush}" />
+                                </TextBlock>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="Line" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border x:Name="MapFrame" ClipToBounds="True" Background="{StaticResource WindowBrush}" CornerRadius="6"
+                            Cursor="SizeAll"
+                            MouseWheel="MapFrame_MouseWheel"
+                            MouseLeftButtonDown="MapFrame_MouseLeftButtonDown"
+                            MouseLeftButtonUp="MapFrame_MouseLeftButtonUp"
+                            MouseMove="MapFrame_MouseMove">
+                        <Grid>
+                            <Viewbox x:Name="MapView" Stretch="Uniform" RenderTransformOrigin="0,0">
+                                <Viewbox.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="MapZoom" />
+                                        <TranslateTransform x:Name="MapPan" />
+                                    </TransformGroup>
+                                </Viewbox.RenderTransform>
+                                <Grid Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
+                                    <Image Source="{Binding Image}" Stretch="Fill" />
+                                    <ItemsControl ItemsSource="{Binding Pins}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="Panel.ZIndex" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:MapPin}">
+                                                <Grid Width="20" Height="20" ToolTip="{Binding ToolTip}" RenderTransformOrigin="0.5,0.5">
+                                                    <Grid.RenderTransform>
+                                                        <ScaleTransform ScaleX="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        ScaleY="{Binding PinScale, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                    </Grid.RenderTransform>
+                                                    <Ellipse x:Name="Dot" Fill="{StaticResource AccentBrush}" Stroke="#FF14161A" StrokeThickness="2" />
+                                                    <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF14161A"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="Dot" Property="Fill" Value="#FFE8584C" />
+                                                        <Setter TargetName="Dot" Property="Stroke" Value="White" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </Viewbox>
+                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="13" Margin="20"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Visibility="{Binding Status, Converter={StaticResource ShowWhenText}}" />
+                        </Grid>
+                    </Border>
+                </DockPanel>
+            </Border>
+            </Grid>
 
             <!-- A sidebar section -->
             <ScrollViewer Visibility="{Binding IsSectionView, Converter={StaticResource ShowWhenTrue}}"
@@ -298,9 +408,12 @@
                                 <Button Content="Choose ForeverDB folder…" Command="{Binding ChooseFolderCommand}" Style="{StaticResource QuietButton}" />
                             </StackPanel>
 
-                            <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,12,0,0">
-                                <Run Text="The app reads the ForeverDB addon from your WoW AddOns folder and imports it again by itself whenever the CurseForge app updates it. Database file: " />
-                                <Run Text="{Binding DatabasePath, Mode=OneWay}" />
+                            <TextBlock Text="{Binding DataContext.MapsText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,12,0,0" />
+
+                            <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,8,0,0">
+                                <Run Text="The app reads the ForeverDB addon from your WoW AddOns folder and imports it again by itself whenever the CurseForge app updates it. " />
+                                <Run Text="{Binding StorageText, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                     </Border>

@@ -99,6 +99,10 @@ public sealed class PageRowLine
     public string Tag => Row.Tag ?? string.Empty;
     public bool HasTag => Tag.Length > 0;
     public bool Highlight => Row.Highlight;
+
+    /// <summary>The row is a place: its detail (the coordinates) shows it on the map.</summary>
+    public bool HasSpot => Row.Spot is not null && HasDetail;
+    public bool HasPlainDetail => HasDetail && !HasSpot;
     public Thickness Indent => new(Row.Indent * 22, 0, 0, 0);
 }
 

@@ -53,6 +53,11 @@ public sealed class DataImportViewModel : ObservableObject
     /// <summary>Where the app's own database file is.</summary>
     public string DatabasePath { get; }
 
+    /// <summary>Where the app keeps its data, in words.</summary>
+    public string StorageText => AppPaths.IsPortable
+        ? $"The app is portable: everything it keeps is in the \"{AppPaths.DataFolderName}\" folder next to WowLookup.exe ({AppPaths.DataFolder}). Move or copy the two together."
+        : $"WowLookup.exe's folder can't be written to, so its data is in {AppPaths.DataFolder}. Put the exe in a folder you can write to (Documents, Desktop, a USB stick) to keep everything together.";
+
     public RelayCommand ImportAgainCommand { get; }
     public RelayCommand ChooseFolderCommand { get; }
 
