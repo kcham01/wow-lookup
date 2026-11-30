@@ -38,8 +38,22 @@ public sealed class MainViewModel : ObservableObject
             _ = RunSearchAsync(_searchText);
         };
 
+        Import = new DataImportViewModel(database, databasePath, OnDataImported);
+
         SelectedSection = Sections[0];
         RefreshStatus();
+    }
+
+    /// <summary>Finding and importing ForeverDB.</summary>
+    public DataImportViewModel Import { get; }
+
+    /// <summary>Credit ForeverDB's licence asks for wherever its data is shown.</summary>
+    public string DataCredit => WowLookup.Core.ForeverDb.ForeverDbFolder.Credit;
+
+    private void OnDataImported()
+    {
+        RefreshStatus();
+        if (HasQuery) _ = RunSearchAsync(_searchText);
     }
 
     public string DatabasePath { get; }

@@ -10,6 +10,7 @@ public enum EntityKind
     Spell = 5,
     Object = 6,
     Faction = 7,
+    Instance = 8,
 }
 
 public static class EntityKindExtensions
@@ -24,6 +25,7 @@ public static class EntityKindExtensions
         EntityKind.Spell => "Spells",
         EntityKind.Object => "Objects",
         EntityKind.Faction => "Factions",
+        EntityKind.Instance => "Dungeons and raids",
         _ => kind.ToString(),
     };
 
@@ -34,9 +36,10 @@ public static class EntityKindExtensions
         EntityKind.Npc => 1,
         EntityKind.Quest => 2,
         EntityKind.Zone => 3,
-        EntityKind.Spell => 4,
-        EntityKind.Object => 5,
-        EntityKind.Faction => 6,
+        EntityKind.Instance => 4,
+        EntityKind.Spell => 5,
+        EntityKind.Object => 6,
+        EntityKind.Faction => 7,
         _ => 99,
     };
 }

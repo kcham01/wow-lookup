@@ -117,30 +117,63 @@
             </DockPanel>
 
             <!-- Section page (placeholder until each section is built) -->
-            <StackPanel Visibility="{Binding HasQuery, Converter={StaticResource ShowWhenFalse}}" MaxWidth="640"
+            <StackPanel Visibility="{Binding HasQuery, Converter={StaticResource ShowWhenFalse}}" MaxWidth="720"
                         HorizontalAlignment="Left">
                 <TextBlock Text="{Binding SelectedSection}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,12" />
 
-                <StackPanel Visibility="{Binding HasData, Converter={StaticResource ShowWhenFalse}}">
-                    <TextBlock TextWrapping="Wrap" FontSize="14" Margin="0,0,0,8"
-                               Text="No game data has been imported yet. The importer that reads ForeverDB from your WoW AddOns folder is the next step." />
-                    <TextBlock TextWrapping="Wrap" Style="{StaticResource QuietText}">
-                        <Run Text="Database file: " />
-                        <Run Text="{Binding DatabasePath, Mode=OneWay}" />
-                    </TextBlock>
-                </StackPanel>
-
                 <TextBlock Visibility="{Binding HasData, Converter={StaticResource ShowWhenTrue}}"
-                           TextWrapping="Wrap" FontSize="14"
+                           TextWrapping="Wrap" FontSize="14" Margin="0,0,0,20"
                            Text="Type in the search box to look anything up. This section's own pages come in a later update." />
+
+                <!-- Game data: where it comes from, and importing it -->
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="18,16" DataContext="{Binding Import}">
+                    <StackPanel>
+                        <TextBlock Text="Game data" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+
+                        <!-- Importing -->
+                        <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding BusyText}" FontSize="14" Margin="0,0,0,8" />
+                            <ProgressBar IsIndeterminate="True" Height="4" Foreground="{StaticResource AccentBrush}"
+                                         Background="{StaticResource RaisedBrush}" BorderThickness="0" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding InfoText}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                        <TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,10"
+                                   Foreground="{StaticResource WarningBrush}"
+                                   Visibility="{Binding HasProblem, Converter={StaticResource ShowWhenTrue}}" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Import again" Command="{Binding ImportAgainCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" />
+                            <Button Content="Choose ForeverDB folder…" Command="{Binding ChooseFolderCommand}" Style="{StaticResource QuietButton}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,12,0,0">
+                            <Run Text="The app reads the ForeverDB addon from your WoW AddOns folder and imports it again by itself whenever the CurseForge app updates it. Database file: " />
+                            <Run Text="{Binding DatabasePath, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
 
         <!-- Status bar -->
         <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
-            <TextBlock Text="{Binding StatusText}" Style="{StaticResource QuietText}"
-                       Margin="20,0" VerticalAlignment="Center" />
+            <Grid Margin="20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Style="{StaticResource QuietText}" VerticalAlignment="Center">
+                    <Hyperlink NavigateUri="https://foreverdb.net" RequestNavigate="Hyperlink_RequestNavigate"
+                               Foreground="{StaticResource QuietTextBrush}">
+                        <Run Text="{Binding DataCredit, Mode=OneWay}" />
+                    </Hyperlink>
+                </TextBlock>
+            </Grid>
         </Border>
     </Grid>
 </Window>

@@ -9,7 +9,7 @@ namespace WowLookup.Core;
 /// </summary>
 public sealed class LookupDatabase
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     private readonly string _connectionString;
 
@@ -72,30 +72,40 @@ public sealed class LookupDatabase
                 tokenize = 'trigram'
             );
 
-            CREATE TRIGGER IF NOT EXISTS entity_ai AFTER INSERT ON entity BEGIN
-                INSERT INTO entity_fts (rowid, search_name) VALUES (new.rowid, new.search_name);
-            END;
-
-            CREATE TRIGGER IF NOT EXISTS entity_ad AFTER DELETE ON entity BEGIN
-                INSERT INTO entity_fts (entity_fts, rowid, search_name) VALUES ('delete', old.rowid, old.search_name);
-            END;
-
-            CREATE TRIGGER IF NOT EXISTS entity_au AFTER UPDATE ON entity BEGIN
-                INSERT INTO entity_fts (entity_fts, rowid, search_name) VALUES ('delete', old.rowid, old.search_name);
-                INSERT INTO entity_fts (rowid, search_name) VALUES (new.rowid, new.search_name);
-            END;
+            -- The search index is rebuilt after each bulk write instead of row by row, which keeps a full
+            -- import of tens of thousands of entries fast. Older databases had per-row triggers: remove them.
+            DROP TRIGGER IF EXISTS entity_ai;
+            DROP TRIGGER IF EXISTS entity_ad;
+            DROP TRIGGER IF EXISTS entity_au;
 
             INSERT INTO meta (key, value) VALUES ('schema_version', '{SchemaVersion}')
-                ON CONFLICT (key) DO NOTHING;
+                ON CONFLICT (key) DO UPDATE SET value = excluded.value;
             """;
         command.ExecuteNonQuery();
     }
 
     /// <summary>Add new entries or update existing ones (matched by kind and id), all in one transaction.</summary>
-    public int UpsertEntities(IEnumerable<EntityRecord> records)
+    public int UpsertEntities(IEnumerable<EntityRecord> records) => Write(records, replaceAll: false);
+
+    /// <summary>
+    /// Replace everything with a fresh set of entries in one transaction. If anything fails,
+    /// the old data stays exactly as it was.
+    /// </summary>
+    public int ReplaceAllEntities(IEnumerable<EntityRecord> records) => Write(records, replaceAll: true);
+
+    private int Write(IEnumerable<EntityRecord> records, bool replaceAll)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
+
+        if (replaceAll)
+        {
+            using var clear = connection.CreateCommand();
+            clear.Transaction = transaction;
+            clear.CommandText = "DELETE FROM entity;";
+            clear.ExecuteNonQuery();
+        }
+
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
@@ -104,9 +114,7 @@ public sealed class LookupDatabase
             ON CONFLICT (kind, id) DO UPDATE SET
                 name = excluded.name,
                 subtitle = excluded.subtitle,
-                search_name = excluded.search_name
-            WHERE entity.name IS NOT excluded.name
-               OR entity.subtitle IS NOT excluded.subtitle;
+                search_name = excluded.search_name;
             """;
         var kind = command.Parameters.Add("$kind", SqliteType.Integer);
         var id = command.Parameters.Add("$id", SqliteType.Integer);
@@ -127,6 +135,12 @@ public sealed class LookupDatabase
             command.ExecuteNonQuery();
             count++;
         }
+
+        // Rebuild the search index from the table in one pass.
+        using var rebuild = connection.CreateCommand();
+        rebuild.Transaction = transaction;
+        rebuild.CommandText = "INSERT INTO entity_fts (entity_fts) VALUES ('rebuild');";
+        rebuild.ExecuteNonQuery();
 
         transaction.Commit();
         return count;

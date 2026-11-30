@@ -6,15 +6,28 @@ A fast, offline Windows app for looking up anything in **World of Warcraft: Fore
 
 Early development. Done so far:
 
-- Instant search across everything, with results grouped by type and appearing as you type
+- **Game data from ForeverDB.** The app finds the [ForeverDB](https://foreverdb.net) addon in your WoW folder and imports it: about 40,000 items, NPCs, objects, quests, zones, dungeons, raids, class spells and recipes. When the CurseForge app updates ForeverDB, the app imports the new data by itself the next time it starts.
+- **Instant search across everything,** with results grouped by type and appearing as you type
   - Exact names first, then names starting with what you typed, then words inside names, then anywhere in a name
   - Words in any order (`chest bloodfang`)
   - Half-typed words (`bloodfang ch`)
   - Typos (`thundrfury`, `ragnarso`), marked as "close match"
+- **A line of context on every result,** for example:
+  - *Linen Cloth*: Drops from Dalaran Apprentice (27.3%) and 607 more
+  - *Ragnaros*: Boss · Molten Core
+  - *A Scribbled Letter*: Level 1 · Elwynn Forest · Alliance · New in Forever
 - A dark main window with search, a sidebar of sections and a status bar
 - A local SQLite database in `%LocalAppData%\WowLookup\lookup.db`
 
-Next: the importer that reads [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) from your WoW AddOns folder, then item, NPC, quest and zone pages.
+Next: item, NPC, quest and zone pages, with maps and quest chains.
+
+## Game data
+
+The app needs the **ForeverDB** addon installed in WoW Forever (from the CurseForge app). It only reads the addon's files, so the addon doesn't have to be switched on in game.
+
+If the app can't find it, open **Home → Choose ForeverDB folder…** and pick `Interface\AddOns\ForeverDB` inside your WoW Forever folder.
+
+Data from ForeverDB.net (https://foreverdb.net), which is GPL-3.0 licensed with an attribution term. ForeverDB in turn credits QuestieDB, CMaNGOS classic-db, Drop Tables contributors, AllTheThings, Shortest Path Forever and VMaNGOS; see the addon's NOTICE.txt. World of Warcraft and WoW Forever are trademarks of Blizzard Entertainment.
 
 ## Keyboard
 
@@ -41,6 +54,6 @@ dotnet run --project src/WowLookup.App
 
 | Folder | What's in it |
 | --- | --- |
-| `src/WowLookup.Core` | The database and search engine. No Windows code, so it's fully tested. |
+| `src/WowLookup.Core` | The database, search engine, ForeverDB importer and Lua data reader. No Windows code, so it's fully tested. |
 | `src/WowLookup.App` | The Windows app (WPF). |
-| `tests/WowLookup.Core.Tests` | Tests for search and the database. |
+| `tests/WowLookup.Core.Tests` | Tests for search, the database, the Lua reader and the importer. |

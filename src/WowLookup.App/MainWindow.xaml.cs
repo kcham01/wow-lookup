@@ -20,7 +20,17 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel(database, path);
         DataContext = _viewModel;
 
-        Loaded += (_, _) => SearchBox.Focus();
+        Loaded += async (_, _) =>
+        {
+            SearchBox.Focus();
+            await _viewModel.Import.CheckForUpdatesAsync();
+        };
+    }
+
+    private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        e.Handled = true;
     }
 
     private void FocusSearch_Executed(object sender, ExecutedRoutedEventArgs e)
