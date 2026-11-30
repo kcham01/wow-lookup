@@ -128,7 +128,7 @@ public class SearchTests
     {
         using var t = Sample();
         var results = t.Db.Search("thunderfury, \"blessed");
-        Assert.Equal(Thunderfury.Id, Assert.Single(results.Where(r => r.Id == Thunderfury.Id)).Id);
+        Assert.Single(results, r => r.Id == Thunderfury.Id);
     }
 
     [Fact]
