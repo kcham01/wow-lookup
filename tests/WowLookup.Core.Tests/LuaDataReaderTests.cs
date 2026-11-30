@@ -74,16 +74,21 @@ public class LuaDataReaderTests
     [Fact]
     public void Reads_long_strings_and_block_comments()
     {
-        var data = LuaDataReader.Parse("""
-            --[[ a block
-            comment ]]
-            ns.text = [[line one
-            line two]]
-            --[==[ another ]==]
-            ns.level = [=[has ]] inside]=]
-            """);
+        // Built with explicit \n so the test reads the same whatever line endings the checkout uses.
+        var data = LuaDataReader.Parse(
+            "--[[ a block\ncomment ]]\n" +
+            "ns.text = [[line one\nline two]]\n" +
+            "--[==[ another ]==]\n" +
+            "ns.level = [=[has ]] inside]=]\n");
         Assert.Equal("line one\nline two", data["text"]);
         Assert.Equal("has ]] inside", data["level"]);
+    }
+
+    [Fact]
+    public void Reads_files_with_windows_line_endings()
+    {
+        var data = LuaDataReader.Parse("local _, ns = ...\r\nns.a = {[1]=\"x\",\r\n[2]=\"y\"}\r\n-- end\r\n");
+        Assert.Equal(2, ((LuaTable)data["a"]).ListCount);
     }
 
     [Fact]
