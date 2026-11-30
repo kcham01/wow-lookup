@@ -27,7 +27,7 @@ The app needs the **ForeverDB** addon installed in WoW Forever (from the CurseFo
 
 If the app can't find it, open **Home → Choose ForeverDB folder…** and pick `Interface\AddOns\ForeverDB` inside your WoW Forever folder.
 
-Data from ForeverDB.net (https://foreverdb.net), which is GPL-3.0 licensed with an attribution term. ForeverDB in turn credits QuestieDB, CMaNGOS classic-db, Drop Tables contributors, AllTheThings, Shortest Path Forever and VMaNGOS; see the addon's NOTICE.txt. World of Warcraft and WoW Forever are trademarks of Blizzard Entertainment.
+Data from ForeverDB.net (https://foreverdb.net), which is GPL-3.0 licensed with an attribution term. ForeverDB in turn credits QuestieDB, CMaNGOS classic-db, Drop Tables contributors, AllTheThings, Shortest Path Forever and VMaNGOS; see the addon's NOTICE.txt. Names ForeverDB leaves out come from QuestieDB (GPL-3.0); see NOTICE.md. World of Warcraft and WoW Forever are trademarks of Blizzard Entertainment.
 
 ## Keyboard
 

@@ -13,4 +13,9 @@
     <InternalsVisibleTo Include="WowLookup.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Names from QuestieDB for things ForeverDB refers to without naming. Rebuild with tools/build_fallback_names.py. -->
+    <EmbeddedResource Include="Data\FallbackNames.tsv.gz" LogicalName="WowLookup.Core.FallbackNames.tsv.gz" />
+  </ItemGroup>
+
 </Project>

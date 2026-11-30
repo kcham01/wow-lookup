@@ -39,7 +39,8 @@ public sealed class ForeverDbImporterTests : IDisposable
 
         Write("Items", """
             ns.professions = {"Alchemy","Blacksmithing","Enchanting","Engineering","Leatherworking","Tailoring","Herbalism","Mining","Skinning","Cooking","First Aid","Fishing"}
-            ns.items = {[38]="dTattered Chest~14~1~1~143",[117]="v54~Barkeep Morag~Orgrimmar~1|dFrostmane Troll Whelp~0~0~92~0",[118]="m10~55|qQuest 92109~0",[2589]="dDalaran Apprentice~273~0~608~2730",[19019]="qRise, Thunderfury!~1",[250000]="n|v1~Adarien~Shen'dralas~1"}
+            ns.repRanks = {"Hated","Hostile","Unfriendly","Neutral","Friendly","Honored","Revered","Exalted"}
+            ns.items = {[19449]="c|rThorium Brotherhood~6",[38]="dTattered Chest~14~1~1~143",[117]="v54~Barkeep Morag~Orgrimmar~1|dFrostmane Troll Whelp~0~0~92~0",[118]="m10~55|qQuest 92109~0",[2589]="dDalaran Apprentice~273~0~608~2730",[19019]="qRise, Thunderfury!~1",[250000]="n|v1~Adarien~Shen'dralas~1"}
             """);
 
         Write("SearchNames", """
@@ -56,9 +57,26 @@ public sealed class ForeverDbImporterTests : IDisposable
             }
             """);
 
+        // Recipes, including the kinds of leftovers the Forever client still has (see ForeverDbIndex.ClassifyRecipes).
         Write("Recipes", """
-            ns.recipes = {["First Aid"]={{1244431,"Minor Healing Potion",0,0,0,0,118,1,"","t",0,1,0}},Alchemy={{7183,"Elixir of Minor Defense",1,55,75,95,5997,1,"765:1","a",0,0,0}}}
-            ns.names = {[5997]="Elixir of Minor Defense"}
+            ns.recipes = {["First Aid"]={{1244431,"Minor Healing Potion",0,0,0,0,118,1,"","t",0,1,0},{30021,"Crystal Infused Bandage",0,300,330,360,23684,4,"23567:1,14047:10","",0,0,0}},
+            Alchemy={{7183,"Elixir of Minor Defense",1,55,75,95,5997,1,"765:1","a",0,0,0},{426607,"Elixir of Coalesced Regret",90,100,110,120,210708,1,"3820:5","i210709",0,0,0}},
+            Tailoring={{435848,"Invoker's Mantle",150,170,185,200,215365,1,"4305:4","i215370",0,0,0},{439085,"Crimson Silk Robe",205,220,235,250,217245,1,"4305:8","i217244",0,0,0}},
+            Engineering={{1266943,"SAF-T Teleport",300,320,330,340,260830,1,"238786:1,260813:2","i264240",0,1,0}},
+            Enchanting={{14810,"Greater Mystic Wand",175,195,215,235,217287,1,"11291:1,11134:1","t",0,0,0}}}
+            ns.names = {[5997]="Elixir of Minor Defense",[210708]="Elixir of Coalesced Regret",[215365]="Invoker's Mantle",[260830]="SAF-T Teleport",[260813]="SAF-T Tube",[4305]="Bolt of Silk Cloth",[217287]="Greater Mystic Wand",[11291]="Star Wood",[11134]="Lesser Mystic Essence",[14047]="Runecloth",[23684]="Crystal Infused Bandage",[19449]="Formula: Enchant Weapon - Mighty Intellect",[765]="Silverleaf",[3820]="Stranglekelp"}
+            ns.recipeInfo = {[426607]={sp="sod",rl=20,il=25},[435848]={sp="sod",rl=25,il=30,dr="Shadowhide Darkweaver"},[1266943]={t="Arclight Spanner",fo="Anarchist's Workbench",mi=1},
+            [14810]={c="reagents,product",w="11291:1,11135:1",wm={11290,1},tc=3000,tf=1,sp="sod",tn={3,3}},[7183]={c="product",wm={5997,1}}}
+            """);
+
+        Write("Zones", "ns.zoneData = {}\nns.zoneLinks = {}\nns.zoneMeta = {}");
+        Write("LootCommunity", "ns.lcItem = {}\nns.lcSource = {}");
+        Write("QuestRates", "ns.qrItem = {}");
+
+        Write("Market", """
+            ns.ahMarket = { v = 1, made = 1, regions = {
+              eu = { at = "2026-11-30T00:21:43+00:00", items = ";215365,6999,4,165;217287,2500,9,271;", houses = { ["normal|A"] = ";215365,6299,6299,74.7,39;" } },
+            } }
             """);
 
         Write("Spells", """
@@ -85,7 +103,7 @@ public sealed class ForeverDbImporterTests : IDisposable
 
         Write("QuestClassic", """
             ns.qcQuests = {[2]="Sharptalon's Claw|30|20|h|0|178|6383||0|i16305|n12696|i16305:1||||",[48]="Gone Quest|10|5|a|0|0||||||||||"}
-            ns.qcNpc = {[3]="Flesh Eater|no4peb"}
+            ns.qcNpc = {[3]="Flesh Eater|no4peb", [706]="Frostmane Troll Whelp|no4peb"}
             ns.qcObj = {[31]="Old Lion Statue|npn6w4"}
             ns.qcByMap = {[1411]="2"}
             ns.qcGone = {[48]=1}
@@ -276,5 +294,124 @@ public sealed class ForeverDbImporterTests : IDisposable
         // Replacing again leaves no old rows behind.
         t.Db.ReplaceAllEntities(result.Records.Where(r => r.Kind != EntityKind.Item));
         Assert.DoesNotContain(t.Db.Search("thunderfury"), r => r.Kind == EntityKind.Item);
+    }
+
+    [Fact]
+    public void Pages_are_stored_and_read_back_with_their_links()
+    {
+        var result = Import();
+        using var t = new TestDatabase();
+        t.Db.ReplaceAllEntities(result.Records, result.Pages);
+
+        var stored = t.Db.GetPage(EntityKind.Spell, 14810);
+        Assert.NotNull(stored);
+        var expected = Page(result, EntityKind.Spell, 14810);
+        Assert.Equal(expected.ToJson(), stored!.ToJson());
+        Assert.Contains(stored.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Item, 217287));
+        Assert.Null(t.Db.GetPage(EntityKind.Spell, 30021));
+
+        // Zones are listed by name for the Zones section.
+        Assert.Equal(new[] { "Durotar", "Elwynn Forest", "Stormwind City" }, t.Db.ListByKind(EntityKind.Zone).Select(z => z.Name).ToArray());
+    }
+
+    [Fact]
+    public void Drop_sources_known_only_by_name_are_linked_both_ways()
+    {
+        var result = Import();
+        // Tough Jerky's facts name its likeliest source, "Frostmane Troll Whelp", without a number.
+        var world = Assert.Single(Page(result, EntityKind.Item, 117).Sections, s => s.Title == "Drops in the world");
+        Assert.Equal(new Pages.PageLink(EntityKind.Npc, 706), world.Rows[0].Link);
+        var drops = Assert.Single(Page(result, EntityKind.Npc, 706).Sections, s => s.Title == "Drops");
+        Assert.Contains(drops.Rows, r => r.Link == new Pages.PageLink(EntityKind.Item, 117));
+    }
+
+    [Fact]
+    public void Class_quests_say_which_class()
+    {
+        Write("QuestClassic", """
+            ns.qcQuests = {[3100]="Simple Letter|1|1|a|1|1|7||0|n197|n911|||||",[2]="Sharptalon's Claw|30|20|h|0|178|6383||0|i16305|n12696|i16305:1||||"}
+            ns.qcNpc = {}
+            ns.qcObj = {}
+            ns.qcByMap = {}
+            """);
+        var result = Import();
+        Assert.Equal("Level 1 · Alliance · Warrior", Find(result, EntityKind.Quest, 3100).Subtitle);
+        // Quest 3100 needs Kobold Camp Cleanup (7), so it shows after it in 7's chain.
+        var chain = Assert.Single(Page(result, EntityKind.Quest, 7).Sections, s => s.Title == "Quest chain");
+        Assert.Contains(chain.Rows, r => r.Link == new Pages.PageLink(EntityKind.Quest, 3100) && r.Tag == "needs this quest");
+    }
+
+    private static Pages.EntityPage Page(ImportResult result, EntityKind kind, int id) =>
+        Assert.Single(result.Pages, p => p.Kind == kind && p.Id == id);
+
+    [Fact]
+    public void Recipes_that_need_a_developer_placeholder_are_left_out_and_reported()
+    {
+        var result = Import();
+        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Spell && r.Id == 30021);
+        Assert.Contains(result.Checks, c => c.Contains("Crystal Infused Bandage"));
+    }
+
+    [Fact]
+    public void Season_of_Discovery_leftovers_are_labelled_not_hidden()
+    {
+        var result = Import();
+        Assert.Equal("Alchemy · skill 90 · probably not in Forever", Find(result, EntityKind.Spell, 426607).Subtitle);
+        var page = Page(result, EntityKind.Spell, 426607);
+        Assert.Contains(page.Facts, f => f.Label == "Probably not in Forever" && f.Value.Contains("Season of Discovery"));
+    }
+
+    [Fact]
+    public void A_recipe_players_have_seen_in_Forever_counts_as_in_the_game()
+    {
+        var result = Import();
+        // ForeverDB marks Invoker's Mantle as a Season of Discovery leftover, but it sells on Forever's auction houses.
+        Assert.Equal("Tailoring · skill 150", Find(result, EntityKind.Spell, 435848).Subtitle);
+        var page = Page(result, EntityKind.Spell, 435848);
+        Assert.Contains(page.Facts, f => f.Label == "Seen in Forever" && f.Value.Contains("auction houses"));
+        Assert.Contains(page.Facts, f => f.Label == "ForeverDB's note");
+        Assert.Contains(page.Facts, f => f.Label == "Recipe drops from" && f.Value == "Shadowhide Darkweaver (Classic data)");
+    }
+
+    [Fact]
+    public void A_recipe_whose_item_nobody_has_seen_is_not_confirmed_and_named_from_Season_of_Discovery_data()
+    {
+        var result = Import();
+        Assert.Equal("Tailoring · skill 205 · not confirmed in Forever", Find(result, EntityKind.Spell, 439085).Subtitle);
+        Assert.Equal("Crimson Silk Robe", Find(result, EntityKind.Item, 217245).Name);
+        Assert.Contains(Page(result, EntityKind.Item, 217245).Facts, f => f.Label == "Not confirmed in Forever");
+    }
+
+    [Fact]
+    public void A_new_Forever_recipe_with_an_unfound_reagent_shows_it_as_undiscovered()
+    {
+        var result = Import();
+        Assert.Equal("Engineering · skill 300 · hidden until found", Find(result, EntityKind.Spell, 1266943).Subtitle);
+        var reagents = Assert.Single(Page(result, EntityKind.Spell, 1266943).Sections, s => s.Title == "Reagents");
+        Assert.Equal("Undiscovered item (ID 238786)", reagents.Rows[0].Text);
+        // Season of Discovery used that number for something else; Forever's own items never borrow its names.
+        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Item && r.Id == 238786);
+    }
+
+    [Fact]
+    public void A_recipe_page_shows_what_Forever_changed_from_Classic()
+    {
+        var result = Import();
+        var page = Page(result, EntityKind.Spell, 14810);
+        Assert.Contains(page.Facts, f => f.Label == "Learned from" && f.Value == "a trainer, for 30s");
+        Assert.Contains(page.Facts, f => f.Label == "Trainers" && f.Value == "3 Alliance, 3 Horde");
+        var classic = Assert.Single(page.Sections, s => s.Title == "In Classic");
+        Assert.Contains(classic.Rows, r => r.Link == new Pages.PageLink(EntityKind.Item, 11290));
+
+        // "What it makes" listed as changed when Classic made the same item isn't a change.
+        Assert.DoesNotContain(Page(result, EntityKind.Spell, 7183).Sections, s => s.Title == "In Classic");
+    }
+
+    [Fact]
+    public void Reputation_uses_the_games_standing_numbers()
+    {
+        var result = Import();
+        // Standing 6 is Revered (0 Hated ... 7 Exalted).
+        Assert.Contains(Page(result, EntityKind.Item, 19449).Facts, f => f.Label == "Reputation needed" && f.Value == "Revered with Thorium Brotherhood");
     }
 }

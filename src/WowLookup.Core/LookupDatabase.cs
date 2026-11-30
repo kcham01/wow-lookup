@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using WowLookup.Core.Pages;
 using WowLookup.Core.Search;
 
 namespace WowLookup.Core;
@@ -9,7 +10,7 @@ namespace WowLookup.Core;
 /// </summary>
 public sealed class LookupDatabase
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private readonly string _connectionString;
 
@@ -65,6 +66,13 @@ public sealed class LookupDatabase
 
             CREATE INDEX IF NOT EXISTS entity_search_name ON entity (search_name);
 
+            CREATE TABLE IF NOT EXISTS page (
+                kind INTEGER NOT NULL,
+                id   INTEGER NOT NULL,
+                json TEXT    NOT NULL,
+                PRIMARY KEY (kind, id)
+            );
+
             CREATE VIRTUAL TABLE IF NOT EXISTS entity_fts USING fts5 (
                 search_name,
                 content = 'entity',
@@ -91,9 +99,10 @@ public sealed class LookupDatabase
     /// Replace everything with a fresh set of entries in one transaction. If anything fails,
     /// the old data stays exactly as it was.
     /// </summary>
-    public int ReplaceAllEntities(IEnumerable<EntityRecord> records) => Write(records, replaceAll: true);
+    public int ReplaceAllEntities(IEnumerable<EntityRecord> records, IEnumerable<EntityPage>? pages = null) =>
+        Write(records, replaceAll: true, pages);
 
-    private int Write(IEnumerable<EntityRecord> records, bool replaceAll)
+    private int Write(IEnumerable<EntityRecord> records, bool replaceAll, IEnumerable<EntityPage>? pages = null)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -102,8 +111,29 @@ public sealed class LookupDatabase
         {
             using var clear = connection.CreateCommand();
             clear.Transaction = transaction;
-            clear.CommandText = "DELETE FROM entity;";
+            clear.CommandText = "DELETE FROM entity; DELETE FROM page;";
             clear.ExecuteNonQuery();
+        }
+
+        if (pages is not null)
+        {
+            using var pageCommand = connection.CreateCommand();
+            pageCommand.Transaction = transaction;
+            pageCommand.CommandText = """
+                INSERT INTO page (kind, id, json) VALUES ($kind, $id, $json)
+                ON CONFLICT (kind, id) DO UPDATE SET json = excluded.json;
+                """;
+            var pageKind = pageCommand.Parameters.Add("$kind", SqliteType.Integer);
+            var pageId = pageCommand.Parameters.Add("$id", SqliteType.Integer);
+            var json = pageCommand.Parameters.Add("$json", SqliteType.Text);
+            pageCommand.Prepare();
+            foreach (var page in pages)
+            {
+                pageKind.Value = (int)page.Kind;
+                pageId.Value = page.Id;
+                json.Value = page.ToJson();
+                pageCommand.ExecuteNonQuery();
+            }
         }
 
         using var command = connection.CreateCommand();
@@ -144,6 +174,31 @@ public sealed class LookupDatabase
 
         transaction.Commit();
         return count;
+    }
+
+    /// <summary>The page for one entry, or null if there isn't one.</summary>
+    public EntityPage? GetPage(EntityKind kind, int id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT json FROM page WHERE kind = $kind AND id = $id;";
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteScalar() is string json ? EntityPage.FromJson(json) : null;
+    }
+
+    /// <summary>Every entry of one kind, sorted by name: used to list all zones, all dungeons and so on.</summary>
+    public IReadOnlyList<EntityRecord> ListByKind(EntityKind kind)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, name, subtitle FROM entity WHERE kind = $kind ORDER BY search_name;";
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        var list = new List<EntityRecord>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            list.Add(new EntityRecord(kind, reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+        return list;
     }
 
     /// <summary>How many entries of each kind are stored.</summary>

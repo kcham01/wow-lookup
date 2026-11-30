@@ -24,3 +24,21 @@ public sealed class RelayCommand : ICommand
 
     public void Execute(object? parameter) => _execute();
 }
+
+/// <summary>A button action that takes a value, such as the page a link points to.</summary>
+public sealed class RelayCommand<T> : ICommand
+{
+    private readonly Action<T?> _execute;
+
+    public RelayCommand(Action<T?> execute) => _execute = execute;
+
+    public event EventHandler? CanExecuteChanged
+    {
+        add => CommandManager.RequerySuggested += value;
+        remove => CommandManager.RequerySuggested -= value;
+    }
+
+    public bool CanExecute(object? parameter) => true;
+
+    public void Execute(object? parameter) => _execute(parameter is T value ? value : default);
+}

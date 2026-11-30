@@ -4,16 +4,29 @@ using System.IO;
 using System.Windows.Data;
 using System.Windows.Threading;
 using WowLookup.Core;
+using WowLookup.Core.Pages;
 
 namespace WowLookup.App.ViewModels;
+
+/// <summary>What the main area is showing.</summary>
+public enum ViewMode
+{
+    Section,
+    Results,
+    Page,
+}
 
 public sealed class MainViewModel : ObservableObject
 {
     /// <summary>How long to wait after the last key press before searching, so fast typing stays smooth.</summary>
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(60);
 
+    private const int MaxHistory = 200;
+
     private readonly LookupDatabase _database;
     private readonly DispatcherTimer _searchTimer;
+    private readonly List<PageLink> _history = new();
+    private int _historyIndex = -1;
     private CancellationTokenSource? _searchCancel;
 
     private string _searchText = string.Empty;
@@ -21,6 +34,10 @@ public sealed class MainViewModel : ObservableObject
     private string _statusText = string.Empty;
     private string _resultSummary = string.Empty;
     private bool _hasData;
+    private ViewMode _mode = ViewMode.Section;
+    private PageViewModel? _currentPage;
+    private IReadOnlyList<ResultRow> _sectionList = Array.Empty<ResultRow>();
+    private string _sectionIntro = string.Empty;
 
     public MainViewModel(LookupDatabase database, string databasePath)
     {
@@ -38,6 +55,10 @@ public sealed class MainViewModel : ObservableObject
             _ = RunSearchAsync(_searchText);
         };
 
+        OpenCommand = new RelayCommand<PageLink>(link => Open(link));
+        BackCommand = new RelayCommand(GoBack, () => CanGoBack);
+        ForwardCommand = new RelayCommand(GoForward, () => CanGoForward);
+
         Import = new DataImportViewModel(database, databasePath, OnDataImported);
 
         SelectedSection = Sections[0];
@@ -50,15 +71,13 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Credit ForeverDB's licence asks for wherever its data is shown.</summary>
     public string DataCredit => WowLookup.Core.ForeverDb.ForeverDbFolder.Credit;
 
-    private void OnDataImported()
-    {
-        RefreshStatus();
-        if (HasQuery) _ = RunSearchAsync(_searchText);
-    }
-
     public string DatabasePath { get; }
 
-    /// <summary>The sidebar. Each section gets its own pages in later milestones.</summary>
+    public RelayCommand<PageLink> OpenCommand { get; }
+    public RelayCommand BackCommand { get; }
+    public RelayCommand ForwardCommand { get; }
+
+    /// <summary>The sidebar.</summary>
     public IReadOnlyList<string> Sections { get; } = new[]
     {
         "Home", "Zones", "Dungeons and raids", "Classes", "Items", "NPCs",
@@ -69,6 +88,52 @@ public sealed class MainViewModel : ObservableObject
 
     public ICollectionView ResultsView { get; }
 
+    // ---------------------------------------------------------------- what is showing
+
+    public ViewMode Mode
+    {
+        get => _mode;
+        private set
+        {
+            if (!SetProperty(ref _mode, value)) return;
+            OnPropertyChanged(nameof(IsSectionView));
+            OnPropertyChanged(nameof(IsResultsView));
+            OnPropertyChanged(nameof(IsPageView));
+        }
+    }
+
+    public bool IsSectionView => Mode == ViewMode.Section;
+    public bool IsResultsView => Mode == ViewMode.Results;
+    public bool IsPageView => Mode == ViewMode.Page;
+
+    public PageViewModel? CurrentPage
+    {
+        get => _currentPage;
+        private set => SetProperty(ref _currentPage, value);
+    }
+
+    /// <summary>The list for sidebar sections that have one (all zones, all dungeons and raids).</summary>
+    public IReadOnlyList<ResultRow> SectionList
+    {
+        get => _sectionList;
+        private set
+        {
+            if (SetProperty(ref _sectionList, value)) OnPropertyChanged(nameof(HasSectionList));
+        }
+    }
+
+    public bool HasSectionList => SectionList.Count > 0;
+
+    public string SectionIntro
+    {
+        get => _sectionIntro;
+        private set => SetProperty(ref _sectionIntro, value);
+    }
+
+    public bool IsHome => SelectedSection == "Home";
+
+    // ---------------------------------------------------------------- search
+
     public string SearchText
     {
         get => _searchText;
@@ -76,9 +141,11 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!SetProperty(ref _searchText, value ?? string.Empty)) return;
             OnPropertyChanged(nameof(HasQuery));
+            _leftPageByBack = false;
             _searchTimer.Stop();
             if (HasQuery)
             {
+                Mode = ViewMode.Results;
                 _searchTimer.Start();
             }
             else
@@ -86,16 +153,39 @@ public sealed class MainViewModel : ObservableObject
                 _searchCancel?.Cancel();
                 Results.Clear();
                 ResultSummary = string.Empty;
+                Mode = CurrentPage is not null ? ViewMode.Page : ViewMode.Section;
             }
         }
     }
 
     public bool HasQuery => !string.IsNullOrWhiteSpace(_searchText);
 
+    /// <summary>Show the results again, e.g. when the search box is clicked while a page is open.</summary>
+    public void ShowResults()
+    {
+        if (HasQuery) Mode = ViewMode.Results;
+    }
+
+    public void ClearSearch() => SearchText = string.Empty;
+
     public string? SelectedSection
     {
         get => _selectedSection;
-        set => SetProperty(ref _selectedSection, value);
+        set
+        {
+            if (!SetProperty(ref _selectedSection, value)) return;
+            OnPropertyChanged(nameof(IsHome));
+            LoadSection();
+            if (!HasQuery) Mode = ViewMode.Section;
+            else if (Mode == ViewMode.Page) Mode = ViewMode.Section;
+        }
+    }
+
+    /// <summary>Called when a sidebar item is clicked, even if it's already selected.</summary>
+    public void ShowSection()
+    {
+        _leftPageByBack = false;
+        Mode = ViewMode.Section;
     }
 
     public bool HasData
@@ -116,8 +206,6 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _resultSummary, value);
     }
 
-    public void ClearSearch() => SearchText = string.Empty;
-
     public void RefreshStatus()
     {
         var counts = _database.CountByKind();
@@ -126,6 +214,33 @@ public sealed class MainViewModel : ObservableObject
         StatusText = HasData
             ? string.Join("  ·  ", counts.OrderBy(c => c.Key.SortOrder()).Select(c => $"{c.Value:N0} {c.Key.GroupLabel().ToLowerInvariant()}"))
             : "No game data yet";
+    }
+
+    private void OnDataImported()
+    {
+        RefreshStatus();
+        LoadSection();
+        if (HasQuery) _ = RunSearchAsync(_searchText);
+        if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false);
+    }
+
+    private void LoadSection()
+    {
+        EntityKind? kind = SelectedSection switch
+        {
+            "Zones" => EntityKind.Zone,
+            "Dungeons and raids" => EntityKind.Instance,
+            _ => null,
+        };
+        var intro = SelectedSection switch
+        {
+            "Zones" => "Pick a zone to see its quests, rare spawns, dungeons and quest hubs.",
+            "Dungeons and raids" => "Pick a dungeon or raid to see its bosses, their loot and its quests.",
+            "Home" => string.Empty,
+            _ => "This section's own lists come in a later update. Search finds everything in it already.",
+        };
+        SectionIntro = intro;
+        SectionList = kind is { } k ? _database.ListByKind(k).Select(r => new ResultRow(r)).ToList() : Array.Empty<ResultRow>();
     }
 
     private async Task RunSearchAsync(string query)
@@ -154,9 +269,82 @@ public sealed class MainViewModel : ObservableObject
         {
             0 when !HasData => "No game data imported yet, so there's nothing to search.",
             0 => $"Nothing found for “{query.Trim()}”.",
-            1 => "1 result",
+            1 => "1 result. Press Enter to open it.",
             _ => $"{results.Count:N0} results",
         };
+    }
+
+    // ---------------------------------------------------------------- pages and history
+
+    // History works like a browser's. The results or section you opened a page from sit just before the first page:
+    // Back from the first page returns there, and Forward from there returns to the page.
+    private bool _leftPageByBack;
+
+    public bool CanGoBack => Mode == ViewMode.Page || (!_leftPageByBack && _historyIndex >= 0);
+    public bool CanGoForward => Mode == ViewMode.Page ? _historyIndex < _history.Count - 1 : _leftPageByBack && _historyIndex >= 0;
+
+    /// <summary>Open a page and add it to the back/forward history.</summary>
+    public void Open(PageLink? link)
+    {
+        if (link is null) return;
+        ShowPage(link, addToHistory: true);
+    }
+
+    private void ShowPage(PageLink link, bool addToHistory)
+    {
+        var page = _database.GetPage(link.Kind, link.Id);
+        if (page is null) return;
+
+        if (addToHistory)
+        {
+            if (_historyIndex >= 0 && _history[_historyIndex] == link) { /* already here */ }
+            else
+            {
+                if (_historyIndex < _history.Count - 1) _history.RemoveRange(_historyIndex + 1, _history.Count - _historyIndex - 1);
+                _history.Add(link);
+                if (_history.Count > MaxHistory) _history.RemoveAt(0);
+                _historyIndex = _history.Count - 1;
+            }
+        }
+
+        CurrentPage = new PageViewModel(page);
+        _leftPageByBack = false;
+        Mode = ViewMode.Page;
+        PageOpened?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised after a page opens, so the window can scroll back to the top.</summary>
+    public event EventHandler? PageOpened;
+
+    public void GoBack()
+    {
+        if (Mode != ViewMode.Page)
+        {
+            // From results typed over a page: back to that page.
+            if (CanGoBack) ShowPage(_history[_historyIndex], addToHistory: false);
+            return;
+        }
+        if (_historyIndex > 0)
+        {
+            _historyIndex--;
+            ShowPage(_history[_historyIndex], addToHistory: false);
+            return;
+        }
+        // Back from the first page goes to the results (or the section) it was opened from.
+        _leftPageByBack = true;
+        Mode = HasQuery ? ViewMode.Results : ViewMode.Section;
+    }
+
+    public void GoForward()
+    {
+        if (!CanGoForward) return;
+        if (Mode != ViewMode.Page)
+        {
+            ShowPage(_history[_historyIndex], addToHistory: false);
+            return;
+        }
+        _historyIndex++;
+        ShowPage(_history[_historyIndex], addToHistory: false);
     }
 
     /// <summary>Where the app keeps its database: %LocalAppData%\WowLookup\lookup.db.</summary>

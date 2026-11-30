@@ -1,4 +1,5 @@
 using WowLookup.Core;
+using WowLookup.Core.Pages;
 
 namespace WowLookup.App.ViewModels;
 
@@ -6,15 +7,27 @@ namespace WowLookup.App.ViewModels;
 public sealed class ResultRow
 {
     public ResultRow(SearchResult result)
+        : this(result.Kind, result.Id, result.Name, result.Subtitle)
     {
-        Kind = result.Kind;
-        Id = result.Id;
-        Name = result.Name;
-        Subtitle = result.Subtitle ?? string.Empty;
-        Group = result.Kind.GroupLabel();
-        GroupOrder = result.Kind.SortOrder();
         IsTypoMatch = result.Match == MatchQuality.Fuzzy;
     }
+
+    public ResultRow(EntityRecord record)
+        : this(record.Kind, record.Id, record.Name, record.Subtitle)
+    {
+    }
+
+    private ResultRow(EntityKind kind, int id, string name, string? subtitle)
+    {
+        Kind = kind;
+        Id = id;
+        Name = name;
+        Subtitle = subtitle ?? string.Empty;
+        Group = kind.GroupLabel();
+        GroupOrder = kind.SortOrder();
+    }
+
+    public PageLink Link => new(Kind, Id);
 
     public EntityKind Kind { get; }
     public int Id { get; }

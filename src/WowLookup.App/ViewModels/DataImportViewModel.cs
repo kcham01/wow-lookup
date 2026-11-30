@@ -17,6 +17,11 @@ public sealed class DataImportViewModel : ObservableObject
     private const string AddonKey = "foreverdb_addon_version";
     private const string ImportedAtKey = "foreverdb_imported_at";
     private const string WarningsKey = "foreverdb_warnings";
+    private const string ChecksKey = "foreverdb_checks";
+    private const string FormatKey = "import_format";
+
+    /// <summary>Raise this whenever the importer changes what it stores, so existing databases are imported again.</summary>
+    private const string ImportFormat = "3";
 
     private readonly LookupDatabase _database;
     private readonly Action _onImported;
@@ -26,6 +31,7 @@ public sealed class DataImportViewModel : ObservableObject
     private string _busyText = string.Empty;
     private string _infoText = string.Empty;
     private string _problemText = string.Empty;
+    private string _checksText = string.Empty;
 
     public DataImportViewModel(LookupDatabase database, string databasePath, Action onImported)
     {
@@ -35,6 +41,13 @@ public sealed class DataImportViewModel : ObservableObject
         ImportAgainCommand = new RelayCommand(() => _ = ImportAsync(force: true), () => !IsBusy && CurrentFolder() is not null);
         ChooseFolderCommand = new RelayCommand(ChooseFolder, () => !IsBusy);
         RefreshInfo();
+    }
+
+    /// <summary>What the import checked and decided (e.g. recipes it labelled), so nothing is dropped silently.</summary>
+    public string ChecksText
+    {
+        get => _checksText;
+        private set => SetProperty(ref _checksText, value);
     }
 
     /// <summary>Where the app's own database file is.</summary>
@@ -144,17 +157,21 @@ public sealed class DataImportViewModel : ObservableObject
             var imported = await Task.Run(() =>
             {
                 var info = ForeverDbFolder.ReadInfo(folder);
-                var upToDate = info.DataVersion == _database.GetMeta(VersionKey) && _database.CountEntities() > 0;
+                var upToDate = info.DataVersion == _database.GetMeta(VersionKey)
+                    && _database.GetMeta(FormatKey) == ImportFormat
+                    && _database.CountEntities() > 0;
                 if (upToDate && !force) return (ImportResult?)null;
 
                 var result = ForeverDbImporter.Import(folder, progress);
                 ((IProgress<string>)progress).Report("Saving to the database…");
-                _database.ReplaceAllEntities(result.Records);
+                _database.ReplaceAllEntities(result.Records, result.Pages);
+                _database.SetMeta(FormatKey, ImportFormat);
                 _database.SetMeta(VersionKey, result.Info.DataVersion);
                 _database.SetMeta(BuildKey, result.Info.GameBuild);
                 _database.SetMeta(AddonKey, result.Info.AddonVersion);
                 _database.SetMeta(ImportedAtKey, DateTimeOffset.Now.ToString("o", CultureInfo.InvariantCulture));
                 _database.SetMeta(WarningsKey, string.Join("\n", result.Warnings));
+                _database.SetMeta(ChecksKey, string.Join("\n", result.Checks));
                 return result;
             });
 
@@ -189,6 +206,7 @@ public sealed class DataImportViewModel : ObservableObject
         if (DateTimeOffset.TryParse(_database.GetMeta(ImportedAtKey), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
             parts.Add($"imported {at.LocalDateTime:g}");
         InfoText = string.Join("  ·  ", parts);
+        ChecksText = (_database.GetMeta(ChecksKey) ?? string.Empty).Replace("\n", "\n\n");
 
         var warnings = _database.GetMeta(WarningsKey);
         if (!string.IsNullOrWhiteSpace(warnings) && ProblemText.Length == 0)
