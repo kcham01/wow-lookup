@@ -129,8 +129,7 @@ internal static class Screenshots
         {
             dc.DrawRectangle((Brush)window.FindResource("WindowBrush"), null, new Rect(0, 0, width, height));
             var left = (width - content.ActualWidth) / 2;
-            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None }, null,
-                new Rect(left, content.Margin.Top, content.ActualWidth, content.ActualHeight));
+            dc.DrawRectangle(Exact(content), null, new Rect(left, content.Margin.Top, content.ActualWidth, content.ActualHeight));
         }
         var bitmap = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
@@ -143,12 +142,22 @@ internal static class Screenshots
         using (var dc = visual.RenderOpen())
         {
             dc.DrawRectangle((Brush)element.FindResource("WindowBrush"), null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(Exact(element), null, new Rect(0, 0, width, height));
         }
         var bitmap = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         return bitmap;
     }
+
+    /// <summary>A brush that paints the element exactly where it is, ignoring anything drawn outside it (shadows).</summary>
+    private static VisualBrush Exact(FrameworkElement element) => new(element)
+    {
+        Stretch = Stretch.None,
+        AlignmentX = AlignmentX.Left,
+        AlignmentY = AlignmentY.Top,
+        ViewboxUnits = BrushMappingMode.Absolute,
+        Viewbox = new Rect(0, 0, element.ActualWidth, element.ActualHeight),
+    };
 
     private static void Write(BitmapSource bitmap, string path)
     {

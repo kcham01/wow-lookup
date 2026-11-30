@@ -16,6 +16,7 @@
         <local:BoolToVisibilityConverter x:Key="ShowWhenTrue" />
         <local:BoolToVisibilityConverter x:Key="ShowWhenFalse" Invert="True" />
         <local:TextToVisibilityConverter x:Key="ShowWhenText" />
+        <local:ScaleTransformConverter x:Key="ScaleTransform" />
 
         <!-- Results: a click or Enter opens the page -->
         <Style x:Key="OpenableItem" TargetType="ListBoxItem" BasedOn="{StaticResource ResultItem}">
@@ -1025,10 +1026,8 @@
                                         </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:MapPin}">
-                                                <Grid Width="20" Height="20" ToolTip="{Binding ToolTip}" RenderTransformOrigin="0.5,0.5">
-                                                    <Grid.RenderTransform>
-                                                        <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}" />
-                                                    </Grid.RenderTransform>
+                                                <Grid Width="20" Height="20" ToolTip="{Binding ToolTip}" RenderTransformOrigin="0.5,0.5"
+                                                      RenderTransform="{Binding Scale, Converter={StaticResource ScaleTransform}}">
                                                     <Ellipse x:Name="Dot" Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="2" />
                                                     <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF0A0B0E"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />

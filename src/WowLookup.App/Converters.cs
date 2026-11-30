@@ -29,3 +29,18 @@ public sealed class TextToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>A number as a scale transform (map pins drawn at 1 / zoom so they stay the same size on screen).</summary>
+public sealed class ScaleTransformConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var scale = value is double d && d > 0 ? d : 1;
+        var transform = new System.Windows.Media.ScaleTransform(scale, scale);
+        transform.Freeze();
+        return transform;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
