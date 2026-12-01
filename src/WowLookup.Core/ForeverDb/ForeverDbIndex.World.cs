@@ -1,4 +1,5 @@
 using System.Globalization;
+using WowLookup.Core.Lua;
 
 namespace WowLookup.Core.ForeverDb;
 
@@ -14,7 +15,44 @@ internal sealed partial class ForeverDbIndex
     {
         [2921] = "the one-player Spirit of Mograine fight from the Ashbringer quests",
         [2720] = "a test map (its only boss is \"Testwerk\")",
+        // Season of Discovery instances left in the client's lists. None has an entrance in Forever's data or a level
+        // range, and Blizzard's launch and raid articles (Nov 4 and Dec 9, 2026) don't include them.
+        [2784] = "Season of Discovery's Demon Fall Canyon, which isn't in Forever",
+        [2875] = "Season of Discovery's Karazhan Crypts, which isn't in Forever",
+        [2789] = "Season of Discovery's Tainted Scar raid, which isn't in Forever",
+        [2791] = "Season of Discovery's Storm Cliffs raid, which isn't in Forever",
+        [2804] = "Season of Discovery's Crystal Vale raid, which isn't in Forever",
+        [2832] = "Season of Discovery's Nightmare Grove raid, which isn't in Forever",
+        [2856] = "Season of Discovery's Scarlet Enclave raid, which isn't in Forever",
     };
+
+    /// <summary>
+    /// Classic raids that are in the client but not open in Forever: Blizzard's raid overview (Dec 9, 2026) opens only
+    /// Barrow Deeps, Hyjal Summit and Onyxia's Lair. Their pages stay (the loot is Classic's) under their own heading.
+    /// </summary>
+    private static readonly HashSet<int> NotInForeverYet = new() { 409, 469, 309, 509, 531, 533 };
+
+    /// <summary>
+    /// Forever's new dungeons that ForeverDB has no entry for yet, from Blizzard's launch article (levels, place) and
+    /// forever-db's area and entrance tables (map id, entrance). No bosses or loot are known for them yet.
+    /// </summary>
+    private static readonly (int Map, string Name, int Lo, int Hi, string Zone, int EntranceMap, double X, double Y)[] NewDungeons =
+    {
+        (2970, "The Drowned City", 35, 40, "Stranglethorn Vale", 1434, 21.2, 27.8),
+        (3039, "Krol'dok Stronghold", 40, 45, "Riverglades", 2548, 37.4, 37.3),
+        (2994, "Alcaz Prison", 48, 53, "Dustwallow Marsh", 1445, 75.3, 14.1),
+        (2974, "Blackmaw Hold", 55, 60, "Azshara", 1447, 38.6, 33.2),
+        (3001, "The Shaper's Terrace", 58, 60, "Un'Goro Crater", 1449, 48.0, 6.0),
+    };
+
+    /// <summary>Raids Blizzard has announced that aren't in the game's data yet (raid overview, Dec 9, 2026).</summary>
+    public static readonly (string Name, int Size, int Bosses, string Where, string Zone)[] AnnouncedRaids =
+    {
+        ("Barrow Deeps", 10, 8, "Mount Hyjal, Winterspring and Blackmaw Hold", "Mount Hyjal"),
+        ("Hyjal Summit", 20, 13, "Mount Hyjal", "Mount Hyjal"),
+    };
+
+    public static readonly DateTime RaidsOpen = new(2026, 12, 9);
 
     private void DropNotInstances()
     {
@@ -22,6 +60,48 @@ internal sealed partial class ForeverDbIndex
         {
             if (Instances.Remove(id, out var inst))
                 Checks.Add($"Left out \"{inst.Name}\" ({id}) from dungeons and raids: it's {why}.");
+        }
+        foreach (var id in NotInForeverYet)
+            if (Instances.TryGetValue(id, out var inst)) inst.Status = "Not in Forever yet";
+        foreach (var d in NewDungeons)
+        {
+            if (Instances.Values.Any(i => string.Equals(i.Name, d.Name, StringComparison.OrdinalIgnoreCase)
+                                          || string.Equals(i.Name, d.Name.Replace("The ", string.Empty), StringComparison.OrdinalIgnoreCase))) continue;
+            var inst = GetInstance(d.Map);
+            if (inst.Name.Length > 0) continue;
+            inst.Name = d.Name;
+            inst.Kind = "dungeon";
+            inst.Size = 5;
+            inst.LevelLo = d.Lo;
+            inst.LevelHi = d.Hi;
+            inst.ZoneName = d.Zone;
+            inst.Entrance = (d.EntranceMap, d.X, d.Y);
+            Checks.Add($"Added \"{d.Name}\" ({d.Map}): a Forever dungeon ForeverDB doesn't list yet (no bosses or loot known).");
+        }
+        // A battleground isn't a zone to quest in.
+        if (Table("battlegrounds") is { } bgs)
+            foreach (var (_, value) in bgs.IntegerEntries())
+                if (value is LuaTable bg && bg.Long(2L) is long map && Zones.RemoveAll(z => z.Id == (int)map) > 0)
+                    Checks.Add($"Left \"{bg.String(1L)}\" out of the zone list: it's a battleground.");
+    }
+
+    /// <summary>
+    /// Forever's new zones (Riverglades, Mount Hyjal, Shen'dralas) have no level range in ForeverDB. Theirs comes from
+    /// the quests that start there: the 10th to the 90th percentile of their levels, the rule that comes closest to the
+    /// ranges ForeverDB gives the other zones (checked against all 47 by hand). Cities keep none.
+    /// </summary>
+    private void FillZoneLevels()
+    {
+        for (var i = 0; i < Zones.Count; i++)
+        {
+            var z = Zones[i];
+            if (z.Lo > 0 || z.Side?.Trim().ToUpperInvariant() is "A" or "H") continue;
+            if (!QuestsByMap.TryGetValue(z.Id, out var ids)) continue;
+            var levels = ids.Select(id => Quests[id].Level).Where(l => l > 0).OrderBy(l => l).ToList();
+            if (levels.Count < 10) continue;
+            int At(double p) => levels[(int)Math.Round(p * (levels.Count - 1))];
+            Zones[i] = (z.Id, z.Name, At(0.1), At(0.9), z.Side);
+            Checks.Add($"{z.Name} has no level range in ForeverDB: {At(0.1)}–{At(0.9)} from its {levels.Count} quests.");
         }
     }
 

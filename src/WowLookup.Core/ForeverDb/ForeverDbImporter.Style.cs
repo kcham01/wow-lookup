@@ -154,6 +154,9 @@ public static partial class ForeverDbImporter
 
     private static string LevelRange(int lo, int hi) => lo == hi || hi <= 0 ? $"{lo}" : $"{lo}–{hi}";
 
+    /// <summary>"Level 60" or "Levels 40–45".</summary>
+    private static string LevelsTag(int lo, int hi) => (lo == hi || hi <= 0 ? "Level " : "Levels ") + LevelRange(lo, hi);
+
     private static string Plural(int count, string one, string? many = null) =>
         count == 1 ? $"1 {one}" : $"{count.ToString("N0", CultureInfo.InvariantCulture)} {many ?? one + "s"}";
 }

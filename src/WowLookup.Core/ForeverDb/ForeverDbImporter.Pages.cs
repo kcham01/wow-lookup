@@ -1306,7 +1306,7 @@ public static partial class ForeverDbImporter
         var newQuests = zoneData is null ? 0 : ForeverDbIndex.ParseInt(ForeverDbIndex.At(zoneData, 5));
         var sideName = ForeverDbIndex.SideName(zone.Side) ?? (string.Equals(zone.Side, "C", StringComparison.OrdinalIgnoreCase) ? "Contested" : null);
 
-        if (zone.Lo > 0 && zone.Hi > 0) page.Tags.Add(new PageTag { Text = $"Levels {LevelRange(zone.Lo, zone.Hi)}" });
+        if (zone.Lo > 0 && zone.Hi > 0) page.Tags.Add(new PageTag { Text = LevelsTag(zone.Lo, zone.Hi) });
         if (sideName is not null) page.Tags.Add(new PageTag { Text = sideName, Tone = SideTone(zone.Side) is Tone.Muted ? Tone.Warning : SideTone(zone.Side) });
         if (newQuests > 0) page.Tags.Add(new PageTag { Text = $"{newQuests} new in Forever", Tone = Tone.New });
 
@@ -1510,8 +1510,9 @@ public static partial class ForeverDbImporter
         var kindName = inst.Kind == "raid" ? "Raid" : "Dungeon";
 
         page.Tags.Add(new PageTag { Text = kindName, Tone = Tone.Accent });
-        if (inst.LevelLo > 0) page.Tags.Add(new PageTag { Text = $"Levels {LevelRange(inst.LevelLo, inst.LevelHi)}" });
+        if (inst.LevelLo > 0) page.Tags.Add(new PageTag { Text = LevelsTag(inst.LevelLo, inst.LevelHi) });
         if (inst.Size > 0) page.Tags.Add(new PageTag { Text = $"{inst.Size} players" });
+        if (inst.Status is not null) page.Tags.Add(new PageTag { Text = inst.Status, Tone = Tone.Warning });
 
         // The entrance: "name^kind^map^x^y^zone^src^bosses" (the gear finder's instance list)
         var entrance = x.Table("gfInst")?.String((long)r.Id)?.Split('^');
@@ -1521,6 +1522,10 @@ public static partial class ForeverDbImporter
             && double.TryParse(ForeverDbIndex.At(entrance!, 4), NumberStyles.Float, CultureInfo.InvariantCulture, out var ey))
         {
             page.Map = new PageMap { Map = map, Markers = { new PageMarker { X = ex, Y = ey, Label = $"{inst.Name} entrance", Primary = true } } };
+        }
+        else if (inst.Entrance is { } e && Maps.ZoneMaps.For(e.Map) is not null)
+        {
+            page.Map = new PageMap { Map = e.Map, Markers = { new PageMarker { X = e.X, Y = e.Y, Label = $"{inst.Name} entrance", Primary = true } } };
         }
 
         var zoneName = inst.ZoneName ?? (entrance is not null && ForeverDbIndex.At(entrance, 5) is { Length: > 0 } z ? z : null);
@@ -1579,6 +1584,12 @@ public static partial class ForeverDbImporter
             var bosses = new PageSection { Title = "Bosses", Kind = SectionKind.Progress, Note = "Boss order from the Forever client. Loot isn't known yet." };
             foreach (var name in inst.BossNamesFromClient) bosses.Rows.Add(new PageRow { Text = name, Number = bosses.Rows.Count + 1 });
             page.Sections.Add(bosses);
+        }
+        else
+        {
+            page.Sections.Add(new PageSection { Title = "Bosses", Note = "Forever hasn't shown this dungeon's bosses or loot yet: ForeverDB has no entry for it." });
+            if (zoneName is not null)
+                page.Summary = Sentence("A Forever dungeon. The entrance is in ", LinkText(zoneName, zoneLink), ".");
         }
 
         // Quests, by side, in the side column.

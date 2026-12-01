@@ -54,6 +54,12 @@ internal sealed class InstanceData
     public List<(int Npc, string Name, string Loot)> Bosses = new();
     public List<string> BossNamesFromClient = new();
     public List<int> Quests = new();
+
+    /// <summary>Set when it isn't open in Forever ("Not in Forever yet").</summary>
+    public string? Status;
+
+    /// <summary>Where the entrance is, for instances ForeverDB's gear finder doesn't list.</summary>
+    public (int Map, double X, double Y)? Entrance;
 }
 
 /// <summary>How sure we are that a recipe can be made in Forever.</summary>
@@ -186,6 +192,7 @@ internal sealed partial class ForeverDbIndex
         IndexQuests();
         IndexQuestGuide();
         FixQuestSides();
+        FillZoneLevels();
         IndexSpells();
         IndexVendors();
         IndexDropSources();
@@ -366,6 +373,15 @@ internal sealed partial class ForeverDbIndex
         }
 
         foreach (var id in Instances.Where(kv => kv.Value.Name.Length == 0).Select(kv => kv.Key).ToList()) Instances.Remove(id);
+
+        // An encounter named after the instance itself (Season of Discovery's "The Molten Core") isn't a boss.
+        foreach (var inst in Instances.Values)
+        {
+            bool IsInstance(string name) => string.Equals(name, inst.Name, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(name, "The " + inst.Name, StringComparison.OrdinalIgnoreCase);
+            if (inst.BossNamesFromClient.RemoveAll(IsInstance) + inst.Bosses.RemoveAll(b => IsInstance(b.Name)) > 0)
+                Checks.Add($"{inst.Name}: left out the encounter named after the instance; it isn't a boss.");
+        }
     }
 
     private InstanceData GetInstance(int id) =>

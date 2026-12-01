@@ -228,6 +228,9 @@ public sealed class PageSection
     /// </summary>
     public string? CountNoun { get; set; }
 
+    /// <summary>"A" or "H": the section is shown only to that faction (e.g. "Horde zones", shown to the Alliance).</summary>
+    public string? ShowTo { get; set; }
+
     /// <summary>Show this many rows and a "Show all" button for the rest; 0 shows everything.</summary>
     public int ShowFirst { get; set; }
 

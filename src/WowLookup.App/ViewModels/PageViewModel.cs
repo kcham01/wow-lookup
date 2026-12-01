@@ -317,7 +317,7 @@ public sealed class SectionVm : ObservableObject
         ShowAllCommand = new RelayCommand(() => Expanded = !Expanded);
 
         // Hidden when every row was for the other faction.
-        IsShown = section.Rows.Count == 0 || Rows.Count > 0 || Tabs.Count > 0;
+        IsShown = (section.ShowTo is null || section.ShowTo == faction) && (section.Rows.Count == 0 || Rows.Count > 0 || Tabs.Count > 0);
         AsideText = MakeAside();
     }
 
@@ -344,7 +344,8 @@ public sealed class SectionVm : ObservableObject
     private string MakeAside()
     {
         if (Section.CountNoun is not { Length: > 0 } noun) return Section.Aside ?? string.Empty;
-        var parts = new List<string> { Rows.Count == 1 ? $"1 {noun}" : $"{Rows.Count:N0} {noun}s" };
+        var plural = noun.EndsWith('y') ? noun[..^1] + "ies" : noun + "s";
+        var parts = new List<string> { Rows.Count == 1 ? $"1 {noun}" : $"{Rows.Count:N0} {plural}" };
         var levels = Rows.Select(r => r.Row.Level).Where(l => l > 0).ToList();
         if (levels.Count > 0) parts.Add(levels.Min() == levels.Max() ? $"level {levels.Min()}" : $"levels {levels.Min()}–{levels.Max()}");
         if (!string.IsNullOrEmpty(Section.Aside)) parts.Add(Section.Aside);

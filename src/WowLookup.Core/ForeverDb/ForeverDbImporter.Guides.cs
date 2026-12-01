@@ -208,8 +208,8 @@ public static partial class ForeverDbImporter
         _ => 50,
     };
 
-    /// <summary>Dungeons grouped by the level they're done at.</summary>
-    private static string DungeonBracket(int levelHi) => levelHi switch
+    /// <summary>Dungeons grouped by the level you can start them at.</summary>
+    private static string DungeonBracket(int levelLo) => levelLo switch
     {
         <= 0 => "Level 60",
         < 30 => "Levels 10–29",
@@ -320,43 +320,110 @@ public static partial class ForeverDbImporter
             "1" => "Kalimdor",
             _ => "Elsewhere",
         } : "Elsewhere";
+        // Your faction's zones and the ones both use, by continent; the other faction's zones in a list of their own
+        // at the end (each faction sees the other's).
         var zoneList = x.Zones.Where(z => c.Exists(EntityKind.Zone, z.Id)).ToList();
-        zones.Summary = Sentence($"{Plural(zoneList.Count, "zone")}. Pick one to see its quests by hub, its rare spawns and its dungeons.");
-        foreach (var group in zoneList.GroupBy(z => Continent(z.Id)).OrderBy(g => g.Key switch { "Eastern Kingdoms" => 0, "Kalimdor" => 1, _ => 2 }))
+        zones.Summary = Sentence("Your faction's zones and the contested ones, by continent and level. Pick one to see its quests, rare spawns and dungeons.");
+        static string? OneSide(string? side) => side?.Trim().ToUpperInvariant() switch { "A" => "A", "H" => "H", _ => null };
+        PageRow ZoneRow((int Id, string Name, int Lo, int Hi, string? Side) z, bool showSide)
         {
-            var section = new PageSection { Title = group.Key, Aside = Plural(group.Count(), "zone") };
-            foreach (var z in group.OrderBy(z => z.Lo <= 0 ? 999 : z.Lo).ThenBy(z => z.Name, StringComparer.OrdinalIgnoreCase))
+            var row = c.Row(EntityKind.Zone, z.Id, z.Lo > 0 ? LevelRange(z.Lo, z.Hi) : null);
+            var isCity = z.Lo <= 0 && OneSide(z.Side) is not null;
+            row.Sub = isCity ? "City" : OneSide(z.Side) is null ? (string.Equals(z.Side, "C", StringComparison.OrdinalIgnoreCase) ? "Contested" : null) : null;
+            if (showSide && ForeverDbIndex.SideName(z.Side) is { } name) row.Sub = isCity ? $"{name} city" : name;
+            return row;
+        }
+        IEnumerable<(int Id, string Name, int Lo, int Hi, string? Side)> ByLevel(IEnumerable<(int Id, string Name, int Lo, int Hi, string? Side)> list) =>
+            list.OrderBy(z => z.Lo <= 0 ? 999 : z.Lo).ThenBy(z => z.Name, StringComparer.OrdinalIgnoreCase);
+        bool IsCity((int Id, string Name, int Lo, int Hi, string? Side) z) => z.Lo <= 0 && OneSide(z.Side) is not null;
+        foreach (var group in zoneList.Where(z => !IsCity(z)).GroupBy(z => Continent(z.Id)).OrderBy(g => g.Key switch { "Eastern Kingdoms" => 0, "Kalimdor" => 1, _ => 2 }))
+        {
+            var section = new PageSection { Title = group.Key, CountNoun = "zone" };
+            foreach (var z in ByLevel(group))
             {
-                var row = c.Row(EntityKind.Zone, z.Id, z.Lo > 0 ? LevelRange(z.Lo, z.Hi) : null);
-                var side = ForeverDbIndex.SideName(z.Side) ?? (string.Equals(z.Side, "C", StringComparison.OrdinalIgnoreCase) ? "Contested" : null);
-                row.Sub = side;
-                row.Tone = SideTone(z.Side) is Tone.Muted ? Tone.Default : SideTone(z.Side);
+                var row = ZoneRow(z, showSide: false);
+                row.Side = OneSide(z.Side);
                 section.Rows.Add(row);
             }
             zones.Sections.Add(section);
         }
+        var cities = new PageSection { Title = "Cities", CountNoun = "city" };
+        foreach (var z in zoneList.Where(IsCity).OrderBy(z => z.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var row = ZoneRow(z, showSide: false);
+            row.Sub = null;
+            row.Side = OneSide(z.Side);
+            cities.Rows.Add(row);
+        }
+        if (cities.Rows.Count > 0) zones.Sections.Add(cities);
+        foreach (var (side, title, showTo) in new[] { ("A", "Alliance zones", "H"), ("H", "Horde zones", "A") })
+        {
+            var section = new PageSection { Title = title, CountNoun = "zone", ShowTo = showTo, ShowFirst = 0 };
+            foreach (var z in ByLevel(zoneList.Where(z => OneSide(z.Side) == side))) section.Rows.Add(ZoneRow(z, showSide: false));
+            if (section.Rows.Count > 0) zones.Sections.Add(section);
+        }
         yield return zones;
 
-        // Dungeons and raids, each its own list, by level.
+        // Dungeons and raids, each its own list, by level. Raids Forever hasn't opened go last, under their own heading.
         var instances = x.Instances.Values.Where(i => c.Exists(EntityKind.Instance, i.Id)).ToList();
         foreach (var (id, title, raid) in new[] { (DungeonsDirectory, "Dungeons", false), (RaidsDirectory, "Raids", true) })
         {
             var list = instances.Where(i => (i.Kind == "raid") == raid).OrderBy(i => i.LevelLo <= 0 ? 999 : i.LevelLo).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var open = list.Where(i => i.Status is null).ToList();
             var page = new EntityPage { Kind = EntityKind.Directory, Id = id, Title = title };
-            page.Summary = Sentence(raid
-                ? $"{Plural(list.Count, "raid")}. Pick one to see its bosses and what each drops."
-                : $"{Plural(list.Count, "dungeon")}. Pick one to see its bosses, what each drops and its quests.");
-            foreach (var group in list.GroupBy(i => raid ? (i.Size >= 40 ? "40 players" : i.Size > 0 ? $"{i.Size} players" : "Raids") : DungeonBracket(i.LevelHi)))
+            PageRow InstanceRow(InstanceData inst)
             {
-                var section = new PageSection { Title = group.Key, Aside = Plural(group.Count(), raid ? "raid" : "dungeon") };
-                foreach (var inst in group)
+                var row = c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null);
+                var bosses = inst.Bosses.Count > 0 ? inst.Bosses.Count : inst.BossNamesFromClient.Count;
+                row.Sub = string.Join(" · ", new[] { inst.ZoneName, bosses > 0 ? Plural(bosses, "boss", "bosses") : "Bosses not known yet" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                return row;
+            }
+            if (!raid)
+            {
+                page.Summary = Sentence($"{Plural(open.Count, "dungeon")} in Forever, by level. Pick one to see its bosses, what each drops and its quests.");
+                foreach (var group in open.GroupBy(i => DungeonBracket(i.LevelLo)))
                 {
-                    var row = c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null);
-                    var bosses = inst.Bosses.Count > 0 ? inst.Bosses.Count : inst.BossNamesFromClient.Count;
-                    row.Sub = string.Join(" · ", new[] { inst.ZoneName, bosses > 0 ? Plural(bosses, "boss", "bosses") : null }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                    section.Rows.Add(row);
+                    var section = new PageSection { Title = group.Key, CountNoun = "dungeon" };
+                    foreach (var inst in group) section.Rows.Add(InstanceRow(inst));
+                    page.Sections.Add(section);
                 }
-                page.Sections.Add(section);
+            }
+            else
+            {
+                var announced = ForeverDbIndex.AnnouncedRaids.Where(a => !list.Any(i => string.Equals(i.Name, a.Name, StringComparison.OrdinalIgnoreCase))).ToList();
+                var opens = DateTime.Today < ForeverDbIndex.RaidsOpen ? "Opens 9 December" : "Not in the data yet";
+                page.Summary = Sentence($"{Plural(open.Count + announced.Count, "raid")} in Forever. Pick one to see its bosses and what each drops.");
+                var inForever = new PageSection { Title = "In Forever", CountNoun = "raid" };
+                foreach (var a in announced)
+                {
+                    var row = new PageRow
+                    {
+                        Text = a.Name,
+                        Sub = $"{a.Where} · {a.Size} players · {Plural(a.Bosses, "boss", "bosses")} · {opens}",
+                        Detail = "60",
+                        Link = c.ZoneByName.TryGetValue(a.Zone, out var zoneId) ? new PageLink(EntityKind.Zone, zoneId) : null,
+                    };
+                    inForever.Rows.Add(row);
+                }
+                foreach (var inst in open.OrderBy(i => i.Size).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    var row = InstanceRow(inst);
+                    if (inst.Size > 0) row.Sub += $" · {inst.Size} players";
+                    inForever.Rows.Add(row);
+                }
+                if (inForever.Rows.Count > 0) page.Sections.Add(inForever);
+                var later = new PageSection
+                {
+                    Title = "Not in Forever yet", CountNoun = "raid", ShowFirst = 0,
+                    Note = "Classic raids that are in the game's files but not open in Forever. Their loot is Classic's.",
+                };
+                foreach (var inst in list.Where(i => i.Status is not null).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    var row = InstanceRow(inst);
+                    if (inst.Size > 0) row.Sub += $" · {inst.Size} players";
+                    later.Rows.Add(row);
+                }
+                if (later.Rows.Count > 0) page.Sections.Add(later);
             }
             yield return page;
         }

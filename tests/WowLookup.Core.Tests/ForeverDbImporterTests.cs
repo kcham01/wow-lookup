@@ -23,6 +23,10 @@ public sealed class ForeverDbImporterTests : IDisposable
             zones={{1429,"Elwynn Forest",23440,21104,2,10,"A",0,"Bosque de Elwynn"},{1411,"Durotar",1,1,1,10,"H",0,""},{1453,"Stormwind City",1,1,0,0,"A",0,""}}}
             """);
 
+        Write("Battlegrounds", """
+            ns.battlegrounds={[2997]={"Darkspear Islands",2524,"Capture points and a flag","First team to 2000 points",0,"blizzard",{}}}
+            """);
+
         Write("Dungeons", """
             ns.dungeons = {
             [33]={n="Shadowfang Keep",kind="dungeon",size=5,lv="20:30:18",zone="Silverpine Forest",boss="1:2748:Rethilgore"},
@@ -462,7 +466,10 @@ public sealed class ForeverDbImporterTests : IDisposable
         // Raids have their own list; dungeons don't include them.
         var raids = Page(result, EntityKind.Directory, ForeverDbImporter.RaidsDirectory);
         Assert.Equal("Raids", raids.Title);
-        Assert.Contains(raids.Sections, s => s.Title == "40 players" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Instance, 409)));
+        // Molten Core isn't open in Forever yet; the raids Blizzard announced are listed before their data ships.
+        Assert.Contains(raids.Sections, s => s.Title == "Not in Forever yet" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Instance, 409)));
+        Assert.Contains(raids.Sections, s => s.Title == "In Forever" && s.Rows.Any(r => r.Text == "Hyjal Summit"));
+        Assert.Contains(Page(result, EntityKind.Instance, 409).Tags, t => t.Text == "Not in Forever yet");
         var dungeons = Page(result, EntityKind.Directory, ForeverDbImporter.DungeonsDirectory);
         Assert.DoesNotContain(dungeons.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Instance, 409));
     }
