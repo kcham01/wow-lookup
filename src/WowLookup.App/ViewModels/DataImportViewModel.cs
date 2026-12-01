@@ -21,7 +21,7 @@ public sealed class DataImportViewModel : ObservableObject
     private const string FormatKey = "import_format";
 
     /// <summary>Raise this whenever the importer changes what it stores, so existing databases are imported again.</summary>
-    private const string ImportFormat = "4";
+    private const string ImportFormat = "5";
 
     private readonly LookupDatabase _database;
     private readonly Action _onImported;

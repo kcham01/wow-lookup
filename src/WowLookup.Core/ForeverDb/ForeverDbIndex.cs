@@ -182,8 +182,10 @@ internal sealed partial class ForeverDbIndex
         IndexNpcs();
         IndexObjects();
         IndexInstances();
+        DropNotInstances();
         IndexQuests();
         IndexQuestGuide();
+        FixQuestSides();
         IndexSpells();
         IndexVendors();
         IndexDropSources();

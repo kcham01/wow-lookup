@@ -18,6 +18,152 @@
         <local:TextToVisibilityConverter x:Key="ShowWhenText" />
         <local:ScaleTransformConverter x:Key="ScaleTransform" />
 
+        <!-- ============================================================ an item's in-game tooltip -->
+
+        <DataTemplate x:Key="TooltipCard" DataType="{x:Type vm:TooltipVm}">
+            <StackPanel MinWidth="250" MaxWidth="350">
+                <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="0,3,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TooltipLineVm}">
+                            <DockPanel x:Name="LineRow" Margin="0,1">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Right}" Foreground="{Binding Foreground}" FontSize="13" Margin="18,0,0,0"
+                                           Visibility="{Binding HasRight, Converter={StaticResource ShowWhenTrue}}" />
+                                <TextBlock x:Name="Line" Text="{Binding Text}" Foreground="{Binding Foreground}" FontSize="13" TextWrapping="Wrap" LineHeight="18" />
+                            </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSmall}" Value="True">
+                                    <Setter TargetName="Line" Property="FontSize" Value="12" />
+                                    <Setter TargetName="LineRow" Property="Margin" Value="0,5,0,0" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- The game's dark blue tooltip box -->
+        <Style x:Key="GameTooltip" TargetType="ToolTip">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="HasDropShadow" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="#F70C1020" BorderBrush="#FF46506B" BorderThickness="1" CornerRadius="7" Padding="13,10,13,11"
+                                Margin="0,0,8,8">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.6" Color="Black" />
+                            </Border.Effect>
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============================================================ marks on a map -->
+
+        <!-- A mark is a button: hover says who's there, a click opens them -->
+        <Style x:Key="PlaceButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="120" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <EventSetter Event="Click" Handler="Place_Click" />
+            <EventSetter Event="MouseEnter" Handler="Place_MouseEnter" />
+            <EventSetter Event="MouseLeave" Handler="Place_MouseLeave" />
+        </Style>
+
+        <!-- A pin ("1", "!"), a spawn dot, or a hub with its name, centred on its place and drawn at 1 / zoom -->
+        <DataTemplate x:Key="PlaceTemplate" DataType="{x:Type vm:MapPlace}">
+            <Canvas x:Name="Root" RenderTransform="{Binding Scale, Converter={StaticResource ScaleTransform}}">
+                <Button x:Name="DotMark" Style="{StaticResource PlaceButton}" Canvas.Left="-5" Canvas.Top="-5" ToolTip="{Binding ToolTipText}"
+                        Visibility="{Binding IsDot, Converter={StaticResource ShowWhenTrue}}">
+                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{Binding Fill}" Stroke="#E60A0B0E" StrokeThickness="1.5" />
+                </Button>
+                <Button x:Name="PinMark" Style="{StaticResource PlaceButton}" Canvas.Left="-12" Canvas.Top="-12" ToolTip="{Binding ToolTipText}"
+                        Visibility="{Binding IsPin, Converter={StaticResource ShowWhenTrue}}">
+                    <Grid Width="24" Height="24">
+                        <Ellipse x:Name="PinCircle" Fill="{Binding Fill}" Stroke="#FF0A0B0E" StrokeThickness="2" />
+                        <TextBlock Text="{Binding Glyph}" FontSize="12.5" FontWeight="Bold" Foreground="#FF0A0B0E"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button x:Name="HubMark" Style="{StaticResource PlaceButton}" Canvas.Left="-10" Canvas.Top="-10" ToolTip="{Binding ToolTipText}"
+                        Visibility="{Binding IsHub, Converter={StaticResource ShowWhenTrue}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="HubDot" Width="20" Height="20" Fill="{Binding Fill}" Stroke="#FF0A0B0E" StrokeThickness="3" />
+                        <Border x:Name="HubLabel" CornerRadius="6" Padding="8,2,8,3" Margin="6,-1,0,0" VerticalAlignment="Center"
+                                Background="#E60A0B0E" BorderBrush="#33FFFFFF" BorderThickness="1">
+                            <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        </Border>
+                    </StackPanel>
+                </Button>
+            </Canvas>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                    <Setter TargetName="Root" Property="Opacity" Value="0.22" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                    <Setter TargetName="Dot" Property="Width" Value="14" />
+                    <Setter TargetName="Dot" Property="Height" Value="14" />
+                    <Setter TargetName="DotMark" Property="Canvas.Left" Value="-7" />
+                    <Setter TargetName="DotMark" Property="Canvas.Top" Value="-7" />
+                    <Setter TargetName="Dot" Property="Stroke" Value="#FFFFFFFF" />
+                    <Setter TargetName="PinCircle" Property="Stroke" Value="#FFFFFFFF" />
+                    <Setter TargetName="HubDot" Property="Stroke" Value="#FFFFFFFF" />
+                    <Setter TargetName="HubLabel" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="PlaceContainer" TargetType="ContentPresenter">
+            <Setter Property="Canvas.Left" Value="{Binding Left}" />
+            <Setter Property="Canvas.Top" Value="{Binding Top}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHub}" Value="True">
+                    <Setter Property="Panel.ZIndex" Value="2" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                    <Setter Property="Panel.ZIndex" Value="3" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A two-way switch: Horde / Alliance at the top, Skill rank / Type on a profession -->
+        <Style x:Key="SegmentButton" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource QuietTextBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" CornerRadius="7" Padding="12,5" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Results: a click or Enter opens the page -->
         <Style x:Key="OpenableItem" TargetType="ListBoxItem" BasedOn="{StaticResource ResultItem}">
             <EventSetter Event="MouseLeftButtonUp" Handler="OpenableItem_MouseLeftButtonUp" />
@@ -105,7 +251,7 @@
                     </Grid.ColumnDefinitions>
                     <Button Grid.ColumnSpan="2" Style="{StaticResource RowButton}" Padding="10,7" IsEnabled="{Binding IsLink}"
                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding Link}">
+                            CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -159,7 +305,7 @@
         <DataTemplate x:Key="LootRow" DataType="{x:Type vm:RowVm}">
             <Button Style="{StaticResource RowButton}" Padding="8,6" IsEnabled="{Binding IsLink}"
                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                    CommandParameter="{Binding Link}">
+                    CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -223,7 +369,7 @@
                         <TextBlock Text="{Binding StepLabel}" Style="{StaticResource LabelText}" />
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                             <Button Content="{Binding Text}" Style="{StaticResource LinkButton}" FontSize="17" FontWeight="SemiBold"
-                                    Foreground="{Binding Foreground}"
+                                    Foreground="{Binding Foreground}" local:ItemTip.Row="{Binding}"
                                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding Link}"
                                     Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
@@ -235,6 +381,22 @@
                         </StackPanel>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        <!-- Who drops it, in the colours of their dots on the map -->
+                        <ItemsControl ItemsSource="{Binding MapKey}" Focusable="False" Margin="0,6,0,0"
+                                      Visibility="{Binding HasMapKey, Converter={StaticResource ShowWhenTrue}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MapKeyVm}">
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                        <Ellipse Width="9" Height="9" Fill="{Binding Fill}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" FontSize="12.5" Margin="6,0,0,0" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="12.5" Foreground="{StaticResource QuietTextBrush}" Margin="5,0,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11.5" Margin="0,4,0,0"
                                    Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
                     </StackPanel>
@@ -251,10 +413,26 @@
                                             <RectangleGeometry Rect="0,0,166,110" RadiusX="7" RadiusY="7" />
                                         </Grid.Clip>
                                         <Image Source="{Binding MiniMap}" Stretch="Fill" />
+                                        <ItemsControl ItemsSource="{Binding MiniDots}" Focusable="False" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:MiniDot}">
+                                                    <Ellipse Width="5" Height="5" Fill="{Binding Fill}" Stroke="#CC0A0B0E" StrokeThickness="0.8" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                         <Canvas>
                                             <Ellipse Width="12" Height="12" Canvas.Left="{Binding DotLeft}" Canvas.Top="{Binding DotTop}"
                                                      Fill="{StaticResource AccentBrush}" Stroke="#FF0A0B0E" StrokeThickness="2"
-                                                     Visibility="{Binding HasMiniMap, Converter={StaticResource ShowWhenTrue}}" />
+                                                     Visibility="{Binding ShowPin, Converter={StaticResource ShowWhenTrue}}" />
                                         </Canvas>
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     Visibility="{Binding HasMiniMap, Converter={StaticResource ShowWhenFalse}}">
@@ -362,7 +540,7 @@
                 </Grid.ColumnDefinitions>
                 <Button Grid.ColumnSpan="2" Style="{StaticResource RowButton}" Padding="8,5" IsEnabled="{Binding IsLink}"
                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                        CommandParameter="{Binding Link}">
+                        CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -477,6 +655,37 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- A switch: the same rows two ways (recipes by skill rank or by type), chosen at the top -->
+        <DataTemplate x:Key="SwitchSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <DockPanel>
+                    <TextBlock Text="Sort by" Style="{StaticResource QuietText}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Border CornerRadius="9" Padding="3" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1" HorizontalAlignment="Left">
+                        <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:TabVm}">
+                                    <RadioButton Style="{StaticResource SegmentButton}" Content="{Binding Title}"
+                                                 GroupName="{Binding DataContext.Title, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </DockPanel>
+                <ContentControl Content="{Binding SelectedTab}" Focusable="False" Margin="0,-6,0,0">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate DataType="{x:Type vm:TabVm}">
+                            <ItemsControl ItemsSource="{Binding Sections}" ItemTemplateSelector="{StaticResource SectionSelector}" Focusable="False" />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </StackPanel>
+        </DataTemplate>
+
         <!-- Tabs: a pill per boss, then the chosen boss's loot -->
         <DataTemplate x:Key="TabsSection" DataType="{x:Type vm:SectionVm}">
             <StackPanel Margin="0,30,0,0">
@@ -540,6 +749,7 @@
         <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding ForwardCommand}" />
         <KeyBinding Key="BrowserBack" Command="{Binding BackCommand}" />
         <KeyBinding Key="BrowserForward" Command="{Binding ForwardCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding Map.CloseCommand}" />
     </Window.InputBindings>
 
     <Window.CommandBindings>
@@ -569,7 +779,10 @@
                                       ToolTip="Zones: quests by hub, rare spawns, dungeons" />
                     <local:RailButton Style="{StaticResource RailButton}" Content="Dungeons" Glyph="&#xEA18;"
                                       IsActive="{Binding IsDungeonsRail}" Command="{Binding BrowseCommand}" CommandParameter="Dungeons"
-                                      ToolTip="Dungeons and raids: bosses and their loot" />
+                                      ToolTip="Dungeons: bosses, their loot and the dungeon's quests" />
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Raids" Glyph="&#xE7C1;"
+                                      IsActive="{Binding IsRaidsRail}" Command="{Binding BrowseCommand}" CommandParameter="Raids"
+                                      ToolTip="Raids: bosses and their loot" />
                     <local:RailButton Style="{StaticResource RailButton}" Content="Classes" Glyph="&#xE716;"
                                       IsActive="{Binding IsClassesRail}" Command="{Binding BrowseCommand}" CommandParameter="Classes"
                                       ToolTip="Classes: spells by level, class quests, gear" />
@@ -592,7 +805,30 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+
+                    <!-- Your faction: pages and search leave out what only the other one can use -->
+                    <Border Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" CornerRadius="10" Padding="3"
+                            Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            ToolTip="Your faction: quests, NPCs and items only the other faction can use are left out">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="HordeButton" Style="{StaticResource SegmentButton}" GroupName="Faction" IsChecked="{Binding IsHorde, Mode=OneWay}"
+                                         Command="{Binding SetFactionCommand}" CommandParameter="H" AutomationProperties.Name="Horde">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Fill="#FFF07A6A" VerticalAlignment="Center" Margin="0,1,7,0" />
+                                    <TextBlock Text="Horde" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="AllianceButton" Style="{StaticResource SegmentButton}" GroupName="Faction" IsChecked="{Binding IsAlliance, Mode=OneWay}"
+                                         Command="{Binding SetFactionCommand}" CommandParameter="A" AutomationProperties.Name="Alliance">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Fill="#FF8FBCFF" VerticalAlignment="Center" Margin="0,1,7,0" />
+                                    <TextBlock Text="Alliance" />
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="&#xE72B;" Style="{StaticResource NavButton}" Command="{Binding BackCommand}" Margin="0,0,6,0"
@@ -616,7 +852,7 @@
                     </StackPanel>
 
                     <!-- Search anything -->
-                    <Grid Grid.Column="2" Width="400" VerticalAlignment="Center">
+                    <Grid Grid.Column="2" Width="360" VerticalAlignment="Center">
                         <TextBox x:Name="SearchBox"
                                  Style="{StaticResource SearchBox}"
                                  Height="40"
@@ -641,12 +877,12 @@
             <!-- ============================================================ home -->
             <ScrollViewer Grid.Row="1" Visibility="{Binding IsHomeView, Converter={StaticResource ShowWhenTrue}}"
                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <StackPanel MaxWidth="900" Margin="40,44,40,40">
+                <StackPanel MaxWidth="1000" Margin="40,44,40,40">
                     <TextBlock Text="WoW Lookup" FontFamily="{StaticResource DisplayFont}" FontSize="40" FontWeight="Bold" />
                     <TextBlock Style="{StaticResource QuietText}" FontSize="17" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="26"
                                Text="WoW Forever's zones, quests, dungeons, classes and recipes, on your PC. Press Ctrl K to search for anything, or start from one of these." />
 
-                    <UniformGrid Columns="2" Margin="-6,26,-6,0">
+                    <UniformGrid Columns="3" Margin="-6,26,-6,0">
                         <UniformGrid.Resources>
                             <Style x:Key="BrowseCard" TargetType="Button">
                                 <Setter Property="Cursor" Value="Hand" />
@@ -685,9 +921,20 @@
                                 <TextBlock DockPanel.Dock="Left" Text="&#xEA18;" Style="{StaticResource IconText}" FontSize="22"
                                            Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
                                 <StackPanel>
-                                    <TextBlock Text="Dungeons and raids" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="Dungeons" FontSize="17" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding DungeonsCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
-                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Every boss in order, what it drops and how often players saw it." />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="Every boss in order, what it drops and how often players saw it, and the dungeon's quests." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Style="{StaticResource BrowseCard}" Command="{Binding BrowseCommand}" CommandParameter="Raids">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE7C1;" Style="{StaticResource IconText}" FontSize="22"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Raids" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding RaidsCount}" Foreground="{StaticResource AccentBrush}" FontSize="12.5" Margin="0,2,0,6" />
+                                    <TextBlock Style="{StaticResource QuietText}" TextWrapping="Wrap" Text="20- and 40-player raids: every boss and what it drops." />
                                 </StackPanel>
                             </DockPanel>
                         </Button>
@@ -852,6 +1099,19 @@
                                    Foreground="#FFC6CAD2" Margin="0,12,0,0"
                                    Visibility="{Binding HasSummary, Converter={StaticResource ShowWhenTrue}}" />
 
+                        <!-- An item's tooltip, as in game -->
+                        <ContentControl Content="{Binding Tooltip}" ContentTemplate="{StaticResource TooltipCard}" Focusable="False"
+                                        HorizontalAlignment="Left" Margin="0,20,0,0"
+                                        Visibility="{Binding HasTooltip, Converter={StaticResource ShowWhenTrue}}">
+                            <ContentControl.Template>
+                                <ControlTemplate TargetType="ContentControl">
+                                    <Border Background="#F70C1020" BorderBrush="#FF46506B" BorderThickness="1" CornerRadius="10" Padding="16,13,18,14">
+                                        <ContentPresenter />
+                                    </Border>
+                                </ControlTemplate>
+                            </ContentControl.Template>
+                        </ContentControl>
+
                         <!-- Big numbers -->
                         <ItemsControl ItemsSource="{Binding Stats}" Focusable="False" Margin="0,22,0,0"
                                       Visibility="{Binding HasStats, Converter={StaticResource ShowWhenTrue}}">
@@ -871,71 +1131,33 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- The page's map: a zone's hubs, a dungeon's entrance -->
-                        <Button Margin="0,22,0,0" Cursor="Hand" ToolTip="Open the map"
-                                Command="{Binding DataContext.ShowPageMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        <!-- The page's map: a zone's hubs (hover for their quests, click to see them), quests away from
+                             the hubs, where a creature stands, a dungeon's entrance. A click on the map itself opens it large. -->
+                        <Border x:Name="HeroFrame" Margin="0,22,0,0" CornerRadius="14" BorderThickness="1" BorderBrush="{StaticResource BorderBrush}"
+                                Background="{StaticResource CardBrush}" Padding="1" Cursor="Hand"
+                                MouseLeftButtonUp="HeroMap_MouseLeftButtonUp"
                                 Visibility="{Binding HasHeroMap, Converter={StaticResource ShowWhenTrue}}">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Frame" CornerRadius="14" BorderThickness="1" BorderBrush="{StaticResource BorderBrush}"
-                                            Background="{StaticResource CardBrush}" Padding="1">
-                                        <Grid DataContext="{Binding HeroMap}">
-                                            <Viewbox Stretch="Uniform">
-                                                <Grid Width="1000" Height="667">
-                                                    <Image Source="{Binding Image}" Stretch="Fill" Opacity="0.92" />
-                                                    <TextBlock Text="Loading the map…" Style="{StaticResource QuietText}" FontSize="22"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                               Visibility="{Binding HasImage, Converter={StaticResource ShowWhenFalse}}" />
-                                                    <ItemsControl ItemsSource="{Binding Markers}" Focusable="False">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemContainerStyle>
-                                                            <Style TargetType="ContentPresenter">
-                                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                                                            </Style>
-                                                        </ItemsControl.ItemContainerStyle>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type vm:MarkerVm}">
-                                                                <Canvas>
-                                                                    <Ellipse x:Name="Dot" Width="22" Height="22" Canvas.Left="-11" Canvas.Top="-11"
-                                                                             Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="3" />
-                                                                    <Border x:Name="Label" Canvas.Left="16" Canvas.Top="-17" CornerRadius="7" Padding="10,4"
-                                                                            Background="#E60A0B0E" BorderBrush="#33FFFFFF" BorderThickness="1">
-                                                                        <TextBlock Text="{Binding Label}" FontSize="19" FontWeight="SemiBold" />
-                                                                    </Border>
-                                                                </Canvas>
-                                                                <DataTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding Primary}" Value="True">
-                                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                                                        <Setter TargetName="Dot" Property="Width" Value="28" />
-                                                                        <Setter TargetName="Dot" Property="Height" Value="28" />
-                                                                        <Setter TargetName="Dot" Property="Canvas.Left" Value="-14" />
-                                                                        <Setter TargetName="Dot" Property="Canvas.Top" Value="-14" />
-                                                                        <Setter TargetName="Label" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
-                                                                    </DataTrigger>
-                                                                </DataTemplate.Triggers>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Grid>
-                                            </Viewbox>
-                                            <Border x:Name="Hint" Background="#CC0A0B0E" CornerRadius="7" Padding="10,5" Margin="12"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">
-                                                <TextBlock Text="Open the map" FontSize="12.5" Foreground="{StaticResource AccentBrush}" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
-                                            <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
+                            <Grid DataContext="{Binding HeroMap}">
+                                <Viewbox Stretch="Uniform">
+                                    <Grid Width="1000" Height="667">
+                                        <Image Source="{Binding Image}" Stretch="Fill" Opacity="0.92" />
+                                        <TextBlock Text="Loading the map…" Style="{StaticResource QuietText}" FontSize="22"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{Binding HasImage, Converter={StaticResource ShowWhenFalse}}" />
+                                        <ItemsControl ItemsSource="{Binding Places}" Focusable="False"
+                                                      ItemTemplate="{StaticResource PlaceTemplate}" ItemContainerStyle="{StaticResource PlaceContainer}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </Grid>
+                                </Viewbox>
+                                <Border x:Name="HeroHint" Background="#CC0A0B0E" CornerRadius="7" Padding="10,5" Margin="12"
+                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                    <TextBlock Text="Hover a mark to see what's there · click the map to open it large" FontSize="12" Foreground="{StaticResource QuietTextBrush}" />
+                                </Border>
+                            </Grid>
+                        </Border>
 
                         <!-- The sections -->
                         <ItemsControl ItemsSource="{Binding MainSections}" ItemTemplateSelector="{StaticResource SectionSelector}" Focusable="False" />
@@ -986,40 +1208,15 @@
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.55" Color="Black" />
                 </Border.Effect>
-                <DockPanel Margin="18,16,18,16">
-                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                <DockPanel Margin="18,14,18,14">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
                         <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Content="&#xE711;" Style="{StaticResource NavButton}" HorizontalAlignment="Right"
-                                Command="{Binding CloseCommand}" ToolTip="Close the map" AutomationProperties.Name="Close the map" />
+                                Command="{Binding CloseCommand}" ToolTip="Close the map (Esc)" AutomationProperties.Name="Close the map" />
                     </Grid>
 
-                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource QuietText}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="Wheel to zoom, drag to move, double-click to see the whole zone. Map: Warcraft Wiki." />
-
-                    <!-- The places on the map, numbered like the pins -->
-                    <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Pins}" Margin="0,12,0,0" MaxHeight="180" Focusable="False">
-                        <ItemsControl.Template>
-                            <ControlTemplate TargetType="ItemsControl">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter /></ScrollViewer>
-                            </ControlTemplate>
-                        </ItemsControl.Template>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:MapPin}">
-                                <TextBlock x:Name="Line" FontSize="13" TextWrapping="Wrap" Margin="0,2">
-                                    <Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
-                                    <Run Text="  " /><Run Text="{Binding Label, Mode=OneWay}" />
-                                    <Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{StaticResource QuietTextBrush}" />
-                                </TextBlock>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                        <Setter TargetName="Line" Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border x:Name="MapFrame" ClipToBounds="True" Background="{StaticResource WindowBrush}" CornerRadius="10"
+                    <!-- The map, as tall as the picture is for this width -->
+                    <Border x:Name="MapFrame" DockPanel.Dock="Top" ClipToBounds="True" Background="{StaticResource WindowBrush}" CornerRadius="10"
                             Cursor="SizeAll"
                             MouseWheel="MapFrame_MouseWheel"
                             MouseLeftButtonDown="MapFrame_MouseLeftButtonDown"
@@ -1035,36 +1232,11 @@
                                 </Viewbox.RenderTransform>
                                 <Grid Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
                                     <Image Source="{Binding Image}" Stretch="Fill" />
-                                    <ItemsControl ItemsSource="{Binding Pins}" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Places}" Focusable="False"
+                                                  ItemTemplate="{StaticResource PlaceTemplate}" ItemContainerStyle="{StaticResource PlaceContainer}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Panel.ZIndex" Value="1" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type vm:MapPin}">
-                                                <Grid Width="20" Height="20" ToolTip="{Binding ToolTip}" RenderTransformOrigin="0.5,0.5"
-                                                      RenderTransform="{Binding Scale, Converter={StaticResource ScaleTransform}}">
-                                                    <Ellipse x:Name="Dot" Fill="#FFE6E8EC" Stroke="#FF0A0B0E" StrokeThickness="2" />
-                                                    <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" Foreground="#FF0A0B0E"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Grid>
-                                                <DataTemplate.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                                    </DataTrigger>
-                                                </DataTemplate.Triggers>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </Grid>
                             </Viewbox>
@@ -1073,6 +1245,78 @@
                                        Visibility="{Binding Status, Converter={StaticResource ShowWhenText}}" />
                         </Grid>
                     </Border>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource QuietText}" FontSize="11.5" Margin="2,7,0,8" TextWrapping="Wrap"
+                               Text="Wheel to zoom, drag to move, double-click for the whole zone. Hover a mark to see what's there; click to open it. Map: Warcraft Wiki." />
+
+                    <!-- Everything on the map, grouped: hover a line to light up its marks, ⌖ to zoom to them, click to open -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MapGroup}">
+                                    <StackPanel Margin="0,0,0,12">
+                                        <DockPanel Margin="0,4,0,4">
+                                            <Button DockPanel.Dock="Right" Content="&#xE71E;" Style="{StaticResource NavButton}" Width="26" Height="26" FontSize="12"
+                                                    ToolTip="Zoom to all of these"
+                                                    Command="{Binding DataContext.Map.FocusCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12"
+                                                       VerticalAlignment="Center" Margin="8,0,6,0"
+                                                       Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource LabelText}" FontSize="12" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Entries}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:MapEntry}">
+                                                    <Border x:Name="Shade" CornerRadius="7" Background="Transparent" Padding="0,1"
+                                                            MouseEnter="MapEntry_MouseEnter" MouseLeave="MapEntry_MouseLeave">
+                                                        <Grid x:Name="Line">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="30" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <!-- Its mark: the pin with its number or "!", or a dot in its colour -->
+                                                            <Grid Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                                  Visibility="{Binding HasGlyph, Converter={StaticResource ShowWhenTrue}}">
+                                                                <Ellipse Fill="{Binding Swatch}" Stroke="#FF0A0B0E" StrokeThickness="1.5" />
+                                                                <TextBlock Text="{Binding Glyph}" FontSize="11" FontWeight="Bold" Foreground="#FF0A0B0E"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Grid>
+                                                            <Ellipse Width="10" Height="10" Fill="{Binding Swatch}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                                     Visibility="{Binding HasGlyph, Converter={StaticResource ShowWhenFalse}}" />
+                                                            <Button Grid.Column="1" Style="{StaticResource RowButton}" Padding="6,4" IsEnabled="{Binding IsLink}"
+                                                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding Link}">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Title}" FontSize="13.5" TextWrapping="Wrap" />
+                                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12" TextWrapping="Wrap"
+                                                                               Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button Grid.Column="2" Content="&#xE71E;" Style="{StaticResource NavButton}" Width="26" Height="26" FontSize="12"
+                                                                    VerticalAlignment="Center" ToolTip="Zoom to it on the map"
+                                                                    Command="{Binding DataContext.Map.FocusCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Visibility="{Binding HasPlaces, Converter={StaticResource ShowWhenTrue}}" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                            <Setter TargetName="Shade" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                            <Setter TargetName="Line" Property="Margin" Value="22,0,0,0" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
         </Grid>

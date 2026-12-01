@@ -7,7 +7,7 @@ namespace WowLookup.Core.ForeverDb;
 public static partial class ForeverDbImporter
 {
     /// <summary>Directory page numbers.</summary>
-    public const int ZonesDirectory = 1, DungeonsDirectory = 2, ClassesDirectory = 3, ProfessionsDirectory = 4;
+    public const int ZonesDirectory = 1, DungeonsDirectory = 2, ClassesDirectory = 3, ProfessionsDirectory = 4, RaidsDirectory = 5;
 
     /// <summary>Professions by the game's skill line number, with what kind they are.</summary>
     private static readonly (int Id, string Name, string Kind)[] ProfessionList =
@@ -114,6 +114,89 @@ public static partial class ForeverDbImporter
         return page;
     }
 
+    /// <summary>
+    /// What a recipe makes, for recipes by type: weapons, armor by kind, cloaks, shields, rings and trinkets, and
+    /// otherwise the kind of item (Potions, Bags, Explosives ...). Enchantments are grouped by what they go on.
+    /// </summary>
+    private static string RecipeGroup(ForeverDbIndex x, RecipeData rc)
+    {
+        if (rc.Makes <= 0)
+        {
+            if (rc.Name.StartsWith("Tinker:", StringComparison.OrdinalIgnoreCase)) return "Tinkers";
+            var m = System.Text.RegularExpressions.Regex.Match(rc.Name, @"^Enchant (.+?) - ");
+            if (!m.Success) return "Other";
+            return m.Groups[1].Value.ToLowerInvariant() switch
+            {
+                "2h weapon" or "two-handed weapon" => "Two-hand weapon enchantments",
+                "boots" => "Boot enchantments",
+                "gloves" => "Glove enchantments",
+                "off-hand" => "Off-hand enchantments",
+                var slot => $"{char.ToUpperInvariant(slot[0])}{slot[1..]} enchantments",
+            };
+        }
+
+        int cls, sub, inv;
+        if (x.Gear.TryGetValue(rc.Makes, out var g)) (cls, sub, inv) = (g.Class, g.Subclass, g.Slot);
+        else if (GameIcons.Instance.ItemKinds.TryGetValue(rc.Makes, out var k)) (cls, sub, inv) = k;
+        else return "Other";
+
+        if (cls == 2) return "Weapons";
+        if (cls == 4)
+        {
+            return (sub, inv) switch
+            {
+                (6, _) => "Shields",
+                (5, _) => "Cosmetic clothing",
+                (_, 16) => "Cloaks",
+                (_, 4) => "Shirts",
+                (_, 19) => "Tabards",
+                (_, 2 or 11 or 12) => "Rings, necklaces and trinkets",
+                (_, 23) => "Held in off hand",
+                (7 or 8 or 9, _) => "Relics (librams, idols, totems)",
+                (>= 1 and <= 4, _) => $"{ItemTypes.Type(4, sub)} armor",
+                _ => "Other",
+            };
+        }
+        return ItemTypes.Type(cls, sub) switch
+        {
+            null => "Other",
+            "Potion" => "Potions",
+            "Elixir" => "Elixirs",
+            "Flask" => "Flasks",
+            "Scroll" => "Scrolls",
+            "Bandage" => "Bandages",
+            "Item enhancement" => "Item enhancements",
+            "Consumable" => "Consumables",
+            "Quest item" => "Quest items",
+            "Key" => "Keys",
+            "Holiday item" => "Holiday items",
+            "Enchanting material" => "Enchanting materials",
+            "Herb" => "Herbs",
+            "Quiver" => "Quivers",
+            "Ammo pouch" => "Ammo pouches",
+            "Elemental" => "Elemental materials",
+            var t when cls == 9 => "Recipes and plans",
+            "Bag" or "Soul bag" or "Herb bag" or "Enchanting bag" => "Bags",
+            "Explosive" => "Explosives",
+            "Device" => "Devices",
+            "Reagent" => "Reagents",
+            "Mount" => "Mounts",
+            "Companion pet" => "Pets",
+            "Miscellaneous" or "Junk" => "Other",
+            var type => type,
+        };
+    }
+
+    /// <summary>Dungeons grouped by the level they're done at.</summary>
+    private static string DungeonBracket(int levelHi) => levelHi switch
+    {
+        <= 0 => "Level 60",
+        < 30 => "Levels 10–29",
+        < 45 => "Levels 30–44",
+        < 60 => "Levels 45–59",
+        _ => "Level 60",
+    };
+
     private static string Pluralize(string className) => className switch
     {
         "Priest" or "Mage" or "Rogue" or "Warrior" or "Paladin" or "Hunter" or "Shaman" or "Warlock" or "Druid" => className + "s",
@@ -139,6 +222,22 @@ public static partial class ForeverDbImporter
             ? Sentence($"{Plural(recipes.Count, "recipe")}, from skill {recipes.Min(rc => rc.Skill)} to {recipes.Max(rc => rc.Skill)}.")
             : Sentence(kind == "Gathering" ? $"{name} gathers materials; it has no recipes of its own." : "No recipes recorded yet.");
 
+        PageRow RecipeRow(RecipeData rc)
+        {
+            var row = c.Row(EntityKind.Spell, rc.Spell, rc.Skill > 0 ? rc.Skill.ToString(CultureInfo.InvariantCulture) : null);
+            if (rc.Makes > 0)
+            {
+                row.Tone = ItemTone(x, rc.Makes);
+                row.Sub = ItemKindText(x, rc.Makes);
+                row.Icon = ItemIcon(rc.Makes) ?? row.Icon;
+            }
+            if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
+            if (rc.IsNew) row.Badge = "New";
+            return row;
+        }
+
+        // By skill rank: Apprentice to Master.
+        var byRank = new PageTab { Title = "Skill rank" };
         foreach (var (title, lo, hi) in new[] { ("Apprentice", 0, 74), ("Journeyman", 75, 149), ("Expert", 150, 224), ("Artisan", 225, 299), ("Master", 300, int.MaxValue) })
         {
             var list = recipes.Where(rc => rc.Skill >= lo && rc.Skill <= hi).ToList();
@@ -150,21 +249,28 @@ public static partial class ForeverDbImporter
                 Kind = SectionKind.Loot,
                 ShowFirst = 10,
             };
-            foreach (var rc in list)
-            {
-                var row = c.Row(EntityKind.Spell, rc.Spell, rc.Skill > 0 ? rc.Skill.ToString(CultureInfo.InvariantCulture) : null);
-                if (rc.Makes > 0)
-                {
-                    row.Tone = ItemTone(x, rc.Makes);
-                    row.Sub = ItemKindText(x, rc.Makes);
-                    row.Icon = ItemIcon(rc.Makes) ?? row.Icon;
-                }
-                if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
-                if (rc.IsNew) row.Badge = "New";
-                section.Rows.Add(row);
-            }
-            page.Sections.Add(section);
+            foreach (var rc in list) section.Rows.Add(RecipeRow(rc));
+            byRank.Sections.Add(section);
         }
+
+        // By type: what it makes (plate armor, potions, bags ...), A to Z, each by skill.
+        var byType = new PageTab { Title = "Type" };
+        foreach (var group in recipes.GroupBy(rc => RecipeGroup(x, rc)).OrderBy(g => g.Key == "Other" ? 1 : 0).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var list = group.ToList();
+            var section = new PageSection
+            {
+                Title = group.Key,
+                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(rc => rc.Skill)}–{list.Max(rc => rc.Skill)}",
+                Kind = SectionKind.Loot,
+                ShowFirst = 10,
+            };
+            foreach (var rc in list) section.Rows.Add(RecipeRow(rc));
+            byType.Sections.Add(section);
+        }
+
+        if (recipes.Count > 0)
+            page.Sections.Add(new PageSection { Title = "Recipes", Kind = SectionKind.Switch, Tabs = new List<PageTab> { byRank, byType } });
 
         page.Facts.Add(new PageFact { Label = "Kind", Value = kind });
         if (recipes.Count > 0)
@@ -210,23 +316,29 @@ public static partial class ForeverDbImporter
         }
         yield return zones;
 
-        // Dungeons, then raids.
-        var dungeons = new EntityPage { Kind = EntityKind.Directory, Id = DungeonsDirectory, Title = "Dungeons and raids" };
+        // Dungeons and raids, each its own list, by level.
         var instances = x.Instances.Values.Where(i => c.Exists(EntityKind.Instance, i.Id)).ToList();
-        dungeons.Summary = Sentence($"{Plural(instances.Count(i => i.Kind != "raid"), "dungeon")} and {Plural(instances.Count(i => i.Kind == "raid"), "raid")}. Pick one to see its bosses and what each drops.");
-        foreach (var (title, raid) in new[] { ("Dungeons", false), ("Raids", true) })
+        foreach (var (id, title, raid) in new[] { (DungeonsDirectory, "Dungeons", false), (RaidsDirectory, "Raids", true) })
         {
-            var section = new PageSection { Title = title };
-            foreach (var inst in instances.Where(i => (i.Kind == "raid") == raid).OrderBy(i => i.LevelLo).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+            var list = instances.Where(i => (i.Kind == "raid") == raid).OrderBy(i => i.LevelLo <= 0 ? 999 : i.LevelLo).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var page = new EntityPage { Kind = EntityKind.Directory, Id = id, Title = title };
+            page.Summary = Sentence(raid
+                ? $"{Plural(list.Count, "raid")}. Pick one to see its bosses and what each drops."
+                : $"{Plural(list.Count, "dungeon")}. Pick one to see its bosses, what each drops and its quests.");
+            foreach (var group in list.GroupBy(i => raid ? (i.Size >= 40 ? "40 players" : i.Size > 0 ? $"{i.Size} players" : "Raids") : DungeonBracket(i.LevelHi)))
             {
-                var row = c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null);
-                var bosses = inst.Bosses.Count > 0 ? inst.Bosses.Count : inst.BossNamesFromClient.Count;
-                row.Sub = string.Join(" · ", new[] { inst.ZoneName, bosses > 0 ? Plural(bosses, "boss", "bosses") : null, raid && inst.Size > 0 ? $"{inst.Size} players" : null }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                section.Rows.Add(row);
+                var section = new PageSection { Title = group.Key, Aside = Plural(group.Count(), raid ? "raid" : "dungeon") };
+                foreach (var inst in group)
+                {
+                    var row = c.Row(EntityKind.Instance, inst.Id, inst.LevelLo > 0 ? LevelRange(inst.LevelLo, inst.LevelHi) : null);
+                    var bosses = inst.Bosses.Count > 0 ? inst.Bosses.Count : inst.BossNamesFromClient.Count;
+                    row.Sub = string.Join(" · ", new[] { inst.ZoneName, bosses > 0 ? Plural(bosses, "boss", "bosses") : null }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                    section.Rows.Add(row);
+                }
+                page.Sections.Add(section);
             }
-            dungeons.Sections.Add(section);
+            yield return page;
         }
-        yield return dungeons;
 
         var classes = new EntityPage { Kind = EntityKind.Directory, Id = ClassesDirectory, Title = "Classes" };
         classes.Summary = Sentence("Each class's spells by level, its class quests, and the armor and weapons it can use.");

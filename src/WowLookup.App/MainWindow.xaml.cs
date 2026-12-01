@@ -27,7 +27,12 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel(database, databasePath);
         DataContext = _viewModel;
         _viewModel.PageOpened += (_, _) => ScrollPageToTop();
-        _viewModel.Map.Shown += (_, _) => ResetMapView();
+        _viewModel.Map.Shown += (_, _) =>
+        {
+            SizeMapFrame();
+            ResetMapView();
+        };
+        _viewModel.Map.FocusRequested += (_, box) => Dispatcher.InvokeAsync(() => ZoomTo(box), System.Windows.Threading.DispatcherPriority.Loaded);
         SizeChanged += (_, _) => SizeMapPanel();
         Loaded += (_, _) => SizeMapPanel();
 
@@ -147,7 +152,114 @@ public partial class MainWindow : Window
     private void SizeMapPanel()
     {
         var room = ActualWidth - 76;   // less the icon rail
-        MapPanel.Width = Math.Clamp(room * 0.42, 380, 900);
+        MapPanel.Width = Math.Clamp(room * 0.42, 400, 900);
+        SizeMapFrame();
+    }
+
+    /// <summary>The map is as tall as the picture is for the panel's width (no empty bands), leaving room for the list.</summary>
+    private void SizeMapFrame()
+    {
+        var map = _viewModel.Map;
+        var width = MapPanel.Width - 36;
+        var height = width * map.ImageHeight / Math.Max(1, map.ImageWidth);
+        MapFrame.Height = Math.Min(height, Math.Max(240, ActualHeight * 0.55));
+    }
+
+    /// <summary>Zoom and move the map so the box (in-game coordinates) fills most of it.</summary>
+    private void ZoomTo(Rect box)
+    {
+        var map = _viewModel.Map;
+        var w = MapView.ActualWidth;
+        var h = MapView.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+        // Where the picture sits inside the view (it keeps its shape).
+        var fit = Math.Min(w / map.ImageWidth, h / map.ImageHeight);
+        var picW = map.ImageWidth * fit;
+        var picH = map.ImageHeight * fit;
+        var ox = (w - picW) / 2;
+        var oy = (h - picH) / 2;
+        var boxW = Math.Max(box.Width / 100 * picW, picW * 0.12);
+        var boxH = Math.Max(box.Height / 100 * picH, picH * 0.12);
+        var zoom = Math.Clamp(Math.Min(w / boxW, h / boxH) * 0.8, 1, MaxZoom);
+        var cx = ox + (box.X + box.Width / 2) / 100 * picW;
+        var cy = oy + (box.Y + box.Height / 2) / 100 * picH;
+        MapZoom.ScaleX = MapZoom.ScaleY = zoom;
+        MapPan.X = w / 2 - cx * zoom;
+        MapPan.Y = h / 2 - cy * zoom;
+        PinScale = 1 / zoom;
+        KeepMapInView();
+    }
+
+    // ---------------------------------------------------------------- marks on the maps and the map's list
+
+    /// <summary>
+    /// A mark clicked: a hub on the page's map opens the big map on its quests (on the big map, zooms to them); one
+    /// thing there opens it; several (quest givers standing together) offer a menu.
+    /// </summary>
+    private void Place_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: MapPlace place } element) return;
+        var inPanel = IsInMapPanel(element);
+        if (place.IsHub)
+        {
+            if (inPanel)
+            {
+                if (_viewModel.Map.Groups.FirstOrDefault(g => g.Title == place.Label) is { } group) _viewModel.Map.FocusCommand.Execute(group);
+            }
+            else
+            {
+                _viewModel.ShowPageMapCommand.Execute(place.Label);
+            }
+            return;
+        }
+        var openable = place.Openable;
+        if (openable.Count == 1)
+        {
+            _viewModel.Open(openable[0].Link);
+            return;
+        }
+        if (openable.Count == 0) return;
+        var menu = new ContextMenu { PlacementTarget = element, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var entry in openable)
+        {
+            var item = new MenuItem { Header = entry.HasDetail ? $"{entry.Title}  ·  {entry.Detail}" : entry.Title };
+            var link = entry.Link;
+            item.Click += (_, _) => _viewModel.Open(link);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void Place_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MapPlace place } element && IsInMapPanel(element)) _viewModel.Map.HighlightPlace(place);
+    }
+
+    private void Place_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement element && IsInMapPanel(element)) _viewModel.Map.HighlightPlace(null);
+    }
+
+    private void MapEntry_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MapEntry entry }) _viewModel.Map.Highlight(entry);
+    }
+
+    private void MapEntry_MouseLeave(object sender, MouseEventArgs e) => _viewModel.Map.Highlight(null);
+
+    /// <summary>A click on the page's map (not on a mark) opens it large.</summary>
+    private void HeroMap_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled) return;
+        _viewModel.ShowPageMapCommand.Execute(null);
+    }
+
+    private bool IsInMapPanel(DependencyObject element)
+    {
+        for (var d = element; d is not null; d = VisualTreeHelper.GetParent(d))
+            if (ReferenceEquals(d, MapPanel)) return true;
+        return false;
     }
 
     private void ResetMapView()

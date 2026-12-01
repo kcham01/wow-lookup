@@ -16,4 +16,10 @@ ForeverDB in turn builds on QuestieDB (GPL-3.0), CMaNGOS classic-db (GPL-3.0), D
 
 `src/WowLookup.Core/Data/Icons.tsv.gz` holds each item's icon name, quality and kind, each spell's icon name, and names for items ForeverDB doesn't name. `tools/build_icons.py` builds it from: the WoW Forever client's own tables (wago.tools exports committed by **AllTheThings**, MIT, https://github.com/ATTWoWAddon/AllTheThings), **wowdev/wow-listfile** (game file names), **gBlaku/wow-forever-kb** (the client's ItemSparse table), **gunba/wow-forever-sim** (spell icons from Wowhead's Forever and Classic tooltips), **foreverfraddons/forever-db** (GPL-3.0; names from AllTheThings and QuestieDB) and **nexus-devs/wow-classic-items** (Classic icons, for items the Forever client lacks). The app downloads the icon pictures themselves from Wowhead's image server (or Blizzard's) the first time each is shown, and keeps them in its data folder.
 
+## Bundled spawns, factions and tooltips
+
+`src/WowLookup.Core/Data/Spawns.tsv.gz` holds every spot creatures and objects stand on Forever's maps, which faction each creature is friendly to, and which races can take each quest, from **foreverfraddons/forever-db** (GPL-3.0; its `spz`, `nfac` and `qx` tables, built from QuestieDB, the 1.12 server databases and players' recordings). `tools/build_spawns.py` rebuilds it and checks it against ForeverDB's own spots.
+
+`src/WowLookup.Core/Data/Tooltips.tsv.gz` holds what an item's tooltip says beyond its stats (binding, effects, flavour text, set, sell price, weapon damage): **gBlaku/wow-forever-kb**'s export of the Forever client's ItemSparse table, with effect texts completed from the client's ItemEffect tables (via AllTheThings) and Wowhead's Classic spell tooltips (via **gunba/wow-forever-sim**). Stats come from ForeverDB. `tools/build_tooltips.py` rebuilds it.
+
 World of Warcraft, WoW Forever and their names are trademarks of Blizzard Entertainment, Inc. This project is not affiliated with or endorsed by Blizzard Entertainment or ForeverDB.net.

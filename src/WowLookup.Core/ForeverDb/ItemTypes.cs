@@ -65,7 +65,7 @@ internal static class ItemTypes
         (4, 2) => "Leather",
         (4, 3) => "Mail",
         (4, 4) => "Plate",
-        (4, 5) => "Buckler",
+        (4, 5) => "Cosmetic",   // the Forever client numbers armor as today's game does (Classic used 5 for bucklers)
         (4, 6) => "Shield",
         (4, 7) => "Libram",
         (4, 8) => "Idol",

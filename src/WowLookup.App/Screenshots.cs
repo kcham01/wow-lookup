@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -62,14 +63,62 @@ internal static class Screenshots
                 Save(window, Path.Combine(outFolder, name + ".png"));
                 SaveWhole(window, Path.Combine(outFolder, name + "-full.png"));
 
-                // A quest's first place, opened on the map beside the page.
-                if (page.Kind == EntityKind.Quest && vm.CurrentPage?.AllRows().FirstOrDefault(r => r.HasSpot) is { } row)
+                // A quest's step on the big map beside the page: the one with creatures' spawns if there is one,
+                // then the same with one creature's line hovered.
+                if (page.Kind == EntityKind.Quest && vm.CurrentPage is { } quest
+                    && (quest.AllRows().FirstOrDefault(r => r.Row.Spawns is { Count: > 1 }) ?? quest.AllRows().FirstOrDefault(r => r.HasSpot)) is { } row)
                 {
                     vm.ShowOnMapCommand.Execute(row);
-                    await WaitFor(() => vm.Map.HasImage || vm.Map.Status.Length > 0 && !vm.Map.Status.StartsWith("Downloading", StringComparison.Ordinal), 20);
-                    await Settle();
+                    await WaitForMap(vm);
+                    Save(window, Path.Combine(outFolder, name + "-map.png"));
+                    if (vm.Map.Groups.SelectMany(g => g.Entries).FirstOrDefault(e => e.IsChild) is { } child)
+                    {
+                        vm.Map.Highlight(child);
+                        await Settle();
+                        Save(window, Path.Combine(outFolder, name + "-map-hover.png"));
+                    }
+                    vm.Map.Close();
+                }
+
+                // A zone's or creature's map, large.
+                if (page.Kind is EntityKind.Zone or EntityKind.Npc && vm.CurrentPage?.HasHeroMap == true)
+                {
+                    vm.ShowPageMapCommand.Execute(null);
+                    await WaitForMap(vm);
                     Save(window, Path.Combine(outFolder, name + "-map.png"));
                     vm.Map.Close();
+                }
+
+                // A zone as the other faction sees it.
+                if (page.Kind == EntityKind.Zone)
+                {
+                    vm.Faction = "A";
+                    await WaitForMaps(vm);
+                    Save(window, Path.Combine(outFolder, name + "-alliance.png"));
+                    vm.Faction = "H";
+                    await WaitForMaps(vm);
+                }
+
+                // Recipes sorted by type.
+                if (vm.CurrentPage?.MainSections.FirstOrDefault(s => s.Kind == SectionKind.Switch) is { Tabs.Count: > 1 } recipes)
+                {
+                    recipes.SelectedTab = recipes.Tabs[1];
+                    await WaitForMaps(vm);
+                    SaveWhole(window, Path.Combine(outFolder, name + "-type-full.png"));
+                    recipes.SelectedTab = recipes.Tabs[0];
+                }
+
+                // The tooltip an item row shows when hovered (drawn on its own: a tooltip is a window of its own).
+                if (vm.CurrentPage?.AllRows().FirstOrDefault(r => r.IsItem && r.ItemTooltip is not null) is { } itemRow)
+                {
+                    try
+                    {
+                        SaveTooltip(window, itemRow.ItemTooltip!, Path.Combine(outFolder, name + "-tooltip.png"));
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or ResourceReferenceKeyNotFoundException or System.Windows.Markup.XamlParseException)
+                    {
+                        File.AppendAllText(Path.Combine(outFolder, "tooltip-errors.txt"), name + ": " + ex + Environment.NewLine);
+                    }
                 }
             }
 
@@ -104,6 +153,40 @@ internal static class Screenshots
         _ = rows.Select(r => r.IconImage).ToList();
         await WaitFor(() => (!page.ShowIcon || page.HasIconImage) && rows.All(r => r.HasIconImage), 20);
         await Settle();
+    }
+
+    private static async Task WaitForMap(MainViewModel vm)
+    {
+        await WaitFor(() => vm.Map.HasImage || vm.Map.Status.Length > 0 && !vm.Map.Status.StartsWith("Downloading", StringComparison.Ordinal), 20);
+        await Settle();
+        await Task.Delay(300);
+        await Settle();
+    }
+
+    /// <summary>An item's tooltip as it shows on hover.</summary>
+    private static void SaveTooltip(MainWindow window, TooltipVm tooltip, string path)
+    {
+        var card = new System.Windows.Controls.ContentControl
+        {
+            Content = tooltip,
+            ContentTemplate = (DataTemplate)window.FindResource("TooltipCard"),
+        };
+        var frame = new System.Windows.Controls.Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0xF7, 0x0C, 0x10, 0x20)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x46, 0x50, 0x6B)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(13, 10, 13, 11),
+            Child = card,
+        };
+        frame.SetValue(TextElement.FontFamilyProperty, window.FontFamily);
+        frame.Measure(new Size(400, double.PositiveInfinity));
+        frame.Arrange(new Rect(frame.DesiredSize));
+        frame.UpdateLayout();
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(frame.ActualWidth), (int)Math.Ceiling(frame.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(frame);
+        Write(bitmap, path);
     }
 
     private static async Task WaitFor(Func<bool> done, int seconds)

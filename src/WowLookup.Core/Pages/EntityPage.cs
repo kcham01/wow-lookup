@@ -10,6 +10,37 @@ public sealed record PageLink(EntityKind Kind, int Id);
 public sealed record PageSpot(int Map, double X, double Y);
 
 /// <summary>
+/// Every place one creature or object stands on one map, drawn as dots: the mobs that drop a quest item, the ones to
+/// kill, the objects to use.
+/// </summary>
+public sealed class PageSpawns
+{
+    /// <summary>Who stands there, e.g. "Decrepit Darkhound".</summary>
+    public string Label { get; set; } = string.Empty;
+
+    public PageLink? Link { get; set; }
+
+    /// <summary>A short note, e.g. "55% drop chance".</summary>
+    public string? Detail { get; set; }
+
+    public int Map { get; set; }
+
+    /// <summary>The places, as x, y, x, y ... (in-game coordinates, 0-100).</summary>
+    public List<double> Points { get; set; } = new();
+}
+
+/// <summary>One line of an item's in-game tooltip, e.g. "Binds when picked up", or "Chest" with "Plate" on the right.</summary>
+public sealed class TooltipLine
+{
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Text on the right of the same line, e.g. the armor type or the weapon speed.</summary>
+    public string? Right { get; set; }
+
+    public Tone Tone { get; set; }
+}
+
+/// <summary>
 /// How a piece of text is coloured: item qualities as the game colours them, the factions, "new in Forever",
 /// the accent for the current step, and quiet text.
 /// </summary>
@@ -42,6 +73,9 @@ public sealed class PageText
 {
     public string Text { get; set; } = string.Empty;
     public PageLink? Link { get; set; }
+
+    /// <summary>"A" or "H": shown only to that faction (pages that read differently for each, like a zone's).</summary>
+    public string? Side { get; set; }
 }
 
 /// <summary>A big number on an item page, e.g. "+3 Stamina".</summary>
@@ -61,6 +95,9 @@ public sealed class PageMarker
 
     /// <summary>The most important point (drawn in the accent colour).</summary>
     public bool Primary { get; set; }
+
+    /// <summary>"A" or "H" for a place only one faction uses (a quest hub).</summary>
+    public string? Side { get; set; }
 }
 
 /// <summary>A zone map shown large near the top of a page, with its points.</summary>
@@ -68,6 +105,9 @@ public sealed class PageMap
 {
     public int Map { get; set; }
     public List<PageMarker> Markers { get; set; } = new();
+
+    /// <summary>Where a creature or object stands, drawn as dots (an NPC's or object's own page).</summary>
+    public List<PageSpawns>? Spawns { get; set; }
 }
 
 /// <summary>One short fact, e.g. "Level: 30". Shown in the column beside the page.</summary>
@@ -76,6 +116,9 @@ public sealed class PageFact
     public string Label { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
     public PageLink? Link { get; set; }
+
+    /// <summary>"A" or "H": shown only to that faction.</summary>
+    public string? Side { get; set; }
 }
 
 /// <summary>One line in a page section.</summary>
@@ -102,6 +145,9 @@ public sealed class PageRow
     /// <summary>A map location, when the line is a place.</summary>
     public PageSpot? Spot { get; set; }
 
+    /// <summary>Who or what is at <see cref="Spot"/> when it isn't the line itself, e.g. the NPC who gives a quest.</summary>
+    public string? SpotLabel { get; set; }
+
     /// <summary>The line's colour: an item's quality, or "new".</summary>
     public Tone Tone { get; set; }
 
@@ -122,6 +168,15 @@ public sealed class PageRow
 
     /// <summary>The game's icon for the item or spell (its file name, e.g. "inv_sword_39").</summary>
     public string? Icon { get; set; }
+
+    /// <summary>Where the creatures or objects this line is about stand, drawn as dots on the maps.</summary>
+    public List<PageSpawns>? Spawns { get; set; }
+
+    /// <summary>"A" or "H" for a line about something only one faction can use (a quest, an NPC, an item); hidden from the other.</summary>
+    public string? Side { get; set; }
+
+    /// <summary>A quest's level, for the levels a section's visible quests span.</summary>
+    public int Level { get; set; }
 }
 
 /// <summary>How a section is drawn.</summary>
@@ -144,6 +199,12 @@ public enum SectionKind
 
     /// <summary>Short words side by side, e.g. the classes that can use an item.</summary>
     Chips,
+
+    /// <summary>
+    /// Two or more ways to show the same rows, e.g. recipes by skill rank or by type: a switch at the top, then the
+    /// chosen tab's sections in place.
+    /// </summary>
+    Switch,
 }
 
 public sealed class PageSection
@@ -160,6 +221,12 @@ public sealed class PageSection
 
     /// <summary>Drawn in the column beside the page, under the facts (zone hubs, a dungeon's quests).</summary>
     public bool Side { get; set; }
+
+    /// <summary>
+    /// What the rows are ("quest"): the app writes "17 quests · levels 12–17" from the rows the chosen faction sees,
+    /// before <see cref="Aside"/>.
+    /// </summary>
+    public string? CountNoun { get; set; }
 
     /// <summary>Show this many rows and a "Show all" button for the rest; 0 shows everything.</summary>
     public int ShowFirst { get; set; }
@@ -208,6 +275,9 @@ public sealed class EntityPage
 
     /// <summary>A zone map near the top, e.g. a zone's quest hubs.</summary>
     public PageMap? Map { get; set; }
+
+    /// <summary>An item's in-game tooltip, line by line.</summary>
+    public List<TooltipLine>? Tooltip { get; set; }
 
     /// <summary>Short facts, shown in the column beside the page.</summary>
     public List<PageFact> Facts { get; set; } = new();

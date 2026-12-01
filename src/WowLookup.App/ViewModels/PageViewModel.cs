@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WowLookup.App.Maps;
 using WowLookup.Core;
+using WowLookup.Core.ForeverDb;
 using WowLookup.Core.Pages;
 
 namespace WowLookup.App.ViewModels;
@@ -32,6 +33,9 @@ public static class ToneBrushes
     public static readonly Brush Epic = Make(0xFFC084FC);
     public static readonly Brush Legendary = Make(0xFFFF9F43);
     public static readonly Brush IconDefault = Make(0xFF3A3F4A);
+
+    /// <summary>The game's gold for flavour text and set names in tooltips.</summary>
+    public static readonly Brush Flavor = Make(0xFFFFD100);
 
     public static Brush For(Tone tone) => tone switch
     {
@@ -63,13 +67,28 @@ public static class ToneBrushes
     }
 }
 
+/// <summary>What a page needs from the app around it: the pictures, the faction to show, remembered choices, and other pages (for item tooltips).</summary>
+public sealed class PageServices
+{
+    public required MapImages Maps { get; init; }
+    public required IconLibrary Icons { get; init; }
+    public required AppSettings Settings { get; init; }
+
+    /// <summary>"A" or "H".</summary>
+    public string Faction => Settings.Faction;
+
+    /// <summary>Another page, e.g. an item's for its tooltip.</summary>
+    public required Func<PageLink, EntityPage?> LoadPage { get; init; }
+}
+
 /// <summary>
-/// A page ready to show: the heading (tags, title, summary), the big numbers and map, the sections in the
-/// main column, and the facts and side sections in the column beside it.
+/// A page ready to show: the heading (tags, title, summary), the item's tooltip, the big numbers and map, the sections
+/// in the main column, and the facts and side sections in the column beside it. Lines only the other faction can use
+/// are left out.
 /// </summary>
 public sealed class PageViewModel : ObservableObject
 {
-    private readonly IconLibrary _icons;
+    private readonly PageServices _services;
     private BitmapSource? _iconImage;
 
     /// <summary>The game's icon for the page (an item, a spell, a class), once it has loaded.</summary>
@@ -86,23 +105,31 @@ public sealed class PageViewModel : ObservableObject
 
     private async Task LoadIconAsync()
     {
-        var icon = Page.Icon ?? await _icons.LookUpAsync(Page.Kind, Page.Id);
-        if (icon is not null) IconImage = await _icons.GetAsync(icon);
+        var icon = Page.Icon ?? await _services.Icons.LookUpAsync(Page.Kind, Page.Id);
+        if (icon is not null) IconImage = await _services.Icons.GetAsync(icon);
     }
 
-    public PageViewModel(EntityPage page, MapImages maps, IconLibrary icons)
+    public PageViewModel(EntityPage page, PageServices services)
     {
         Page = page;
-        _icons = icons;
+        _services = services;
+        var faction = services.Faction;
         if (page.ShowIcon) _ = LoadIconAsync();
         Tags = page.Tags.Select(t => new TagVm(t)).ToList();
-        Summary = page.Summary;
+        Summary = page.Summary.Where(t => t.Side is null || t.Side == faction).ToList();
         Stats = page.Stats.Select(s => new StatVm(s)).ToList();
-        Facts = page.Facts.Select(f => new FactVm(f)).ToList();
-        HeroMap = page.Map is { } map && map.Markers.Count > 0 ? new HeroMapVm(map, maps) : null;
+        Facts = page.Facts.Where(f => f.Side is null || f.Side == faction).Select(f => new FactVm(f)).ToList();
+        Tooltip = page.Tooltip is { Count: > 0 } lines ? new TooltipVm(lines) : null;
 
-        MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, maps, icons)).ToList();
-        SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, maps, icons)).ToList();
+        MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
+        SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
+
+        // The page's own map, with what this faction uses.
+        if (page.Map is { } map)
+        {
+            var markers = map.Markers.Where(m => m.Side is null || m.Side == faction).ToList();
+            if (markers.Count > 0 || map.Spawns is { Count: > 0 }) HeroMap = new HeroMapVm(this, map.Map, markers, map.Spawns, services.Maps);
+        }
 
         KindLabel = page.Kind switch
         {
@@ -111,10 +138,11 @@ public sealed class PageViewModel : ObservableObject
             EntityKind.Directory => "Browse",
             _ => page.Kind.ToString(),
         };
+        var isRaid = page.Kind == EntityKind.Instance && page.Tags.FirstOrDefault()?.Text == "Raid";
         Breadcrumb = page.Kind switch
         {
             EntityKind.Zone => "Zones",
-            EntityKind.Instance => "Dungeons and raids",
+            EntityKind.Instance => isRaid ? "Raids" : "Dungeons",
             EntityKind.Class => "Classes",
             EntityKind.Profession => "Professions",
             EntityKind.Quest => page.Facts.FirstOrDefault(f => f.Label == "Zone")?.Value ?? "Quests",
@@ -126,16 +154,17 @@ public sealed class PageViewModel : ObservableObject
         };
         BreadcrumbLink = page.Kind switch
         {
-            EntityKind.Zone => new PageLink(EntityKind.Directory, 1),
-            EntityKind.Instance => new PageLink(EntityKind.Directory, 2),
-            EntityKind.Class => new PageLink(EntityKind.Directory, 3),
-            EntityKind.Profession => new PageLink(EntityKind.Directory, 4),
+            EntityKind.Zone => new PageLink(EntityKind.Directory, ForeverDbImporter.ZonesDirectory),
+            EntityKind.Instance => new PageLink(EntityKind.Directory, isRaid ? ForeverDbImporter.RaidsDirectory : ForeverDbImporter.DungeonsDirectory),
+            EntityKind.Class => new PageLink(EntityKind.Directory, ForeverDbImporter.ClassesDirectory),
+            EntityKind.Profession => new PageLink(EntityKind.Directory, ForeverDbImporter.ProfessionsDirectory),
             EntityKind.Quest => page.Facts.FirstOrDefault(f => f.Label == "Zone")?.Link,
             _ => null,
         };
     }
 
     public EntityPage Page { get; }
+    public PageServices Services => _services;
     public PageLink Link => new(Page.Kind, Page.Id);
     public string Title => Page.Title;
     public Brush TitleBrush => ToneBrushes.For(Page.TitleTone);
@@ -155,18 +184,63 @@ public sealed class PageViewModel : ObservableObject
     public bool HasSummary => Summary.Count > 0;
     public IReadOnlyList<StatVm> Stats { get; }
     public bool HasStats => Stats.Count > 0;
+
+    /// <summary>An item's in-game tooltip, shown on its page and when it's hovered anywhere.</summary>
+    public TooltipVm? Tooltip { get; }
+    public bool HasTooltip => Tooltip is not null;
+
     public HeroMapVm? HeroMap { get; }
     public bool HasHeroMap => HeroMap is not null;
     public IReadOnlyList<FactVm> Facts { get; }
     public bool HasFacts => Facts.Count > 0;
     public IReadOnlyList<SectionVm> MainSections { get; }
     public IReadOnlyList<SectionVm> SideSections { get; }
-    public bool IsEmpty => MainSections.Count == 0 && !HasStats && !HasHeroMap;
+    public bool IsEmpty => MainSections.Count == 0 && !HasStats && !HasHeroMap && !HasTooltip;
     public bool HasSide => HasFacts || SideSections.Count > 0;
 
-    /// <summary>Every row on the page, tabs included, for the map panel's pins.</summary>
-    public IEnumerable<RowVm> AllRows() =>
-        MainSections.Concat(SideSections).SelectMany(s => s.AllRows());
+    /// <summary>Every section on the page, those inside tabs included (the chosen sort only, for a switch).</summary>
+    public IEnumerable<SectionVm> AllSections() => MainSections.Concat(SideSections).SelectMany(s => s.WithInner());
+
+    /// <summary>Every row on the page, tabs included.</summary>
+    public IEnumerable<RowVm> AllRows() => AllSections().SelectMany(s => s.Rows);
+}
+
+/// <summary>An item's tooltip: its lines, each in the game's colour, some with words on the right.</summary>
+public sealed class TooltipVm
+{
+    public TooltipVm(IEnumerable<TooltipLine> lines)
+    {
+        var list = lines.ToList();
+        Title = list[0].Text;
+        TitleBrush = ToneBrushes.For(list[0].Tone);
+        Lines = list.Skip(1).Select(l => new TooltipLineVm(l)).ToList();
+    }
+
+    public string Title { get; }
+    public Brush TitleBrush { get; }
+    public IReadOnlyList<TooltipLineVm> Lines { get; }
+}
+
+public sealed class TooltipLineVm
+{
+    public TooltipLineVm(TooltipLine line)
+    {
+        Text = line.Text;
+        Right = line.Right ?? string.Empty;
+        Foreground = line.Tone switch
+        {
+            Tone.Default => ToneBrushes.Text,
+            Tone.Accent => ToneBrushes.Flavor,
+            _ => ToneBrushes.For(line.Tone),
+        };
+        IsSmall = line.Tone == Tone.Muted;
+    }
+
+    public string Text { get; }
+    public string Right { get; }
+    public bool HasRight => Right.Length > 0;
+    public Brush Foreground { get; }
+    public bool IsSmall { get; }
 }
 
 public sealed class TagVm
@@ -208,38 +282,73 @@ public sealed class FactVm
     public bool IsText => Fact.Link is null;
 }
 
-/// <summary>A section: its heading and rows (the first few, until "Show all"), or its tabs.</summary>
+/// <summary>
+/// A section: its heading and rows (the first few, until "Show all"), or its tabs. Rows only the other faction can
+/// use are left out, and the heading's count ("17 quests · levels 12–17") is of the rows that are left.
+/// </summary>
 public sealed class SectionVm : ObservableObject
 {
     /// <summary>Long sections without their own limit show this many rows before "Show all".</summary>
     private const int DefaultFirst = 25;
 
+    private readonly PageServices _services;
     private bool _expanded;
     private TabVm? _selectedTab;
 
-    public SectionVm(PageSection section, MapImages maps, IconLibrary icons)
+    public SectionVm(PageSection section, PageServices services)
     {
         Section = section;
-        Rows = section.Rows.Select((r, i) => new RowVm(r, maps, icons, i == 0)).ToList();
+        _services = services;
+        var faction = services.Faction;
+        FilteredRows = section.Rows.Where(r => r.Side is null || r.Side == faction)
+            .Select((r, i) => new RowVm(r, services, i == 0)).ToList();
+        Rows = FilteredRows;
         if (section.Kind == SectionKind.Progress)
         {
             for (var i = 0; i < Rows.Count; i++) Rows[i].IsLast = i == Rows.Count - 1;
         }
-        Tabs = section.Tabs?.Select((t, i) => new TabVm(t, i + 1, this, maps, icons)).ToList() ?? new List<TabVm>();
-        _selectedTab = Tabs.FirstOrDefault();
+        Tabs = section.Tabs?.Select((t, i) => new TabVm(t, i + 1, this, services)).Where(t => t.Sections.Count > 0).ToList() ?? new List<TabVm>();
+
+        // A switch (recipes by rank or by type) opens on the way it was last left.
+        var first = section.Kind == SectionKind.Switch ? Math.Clamp(services.Settings.RecipeSort, 0, Math.Max(0, Tabs.Count - 1)) : 0;
+        _selectedTab = Tabs.ElementAtOrDefault(first);
         if (_selectedTab is not null) _selectedTab.IsSelected = true;
         ShowAllCommand = new RelayCommand(() => Expanded = !Expanded);
+
+        // Hidden when every row was for the other faction.
+        IsShown = section.Rows.Count == 0 || Rows.Count > 0 || Tabs.Count > 0;
+        AsideText = MakeAside();
     }
 
     public PageSection Section { get; }
     public SectionKind Kind => Section.Kind;
     public string Title => Section.Title;
-    public string Aside => Section.Aside ?? string.Empty;
-    public bool HasAside => Aside.Length > 0;
+
+    /// <summary>False when every row on it is for the other faction.</summary>
+    public bool IsShown { get; }
+
+    /// <summary>The quiet words beside the title, e.g. "17 quests · levels 12–17".</summary>
+    public string AsideText { get; }
+    public string Aside => AsideText;
+    public bool HasAside => AsideText.Length > 0;
     public string Note => Section.Note ?? string.Empty;
     public bool HasNote => Note.Length > 0;
+
+    /// <summary>The rows this faction sees, all of them (not just the first few).</summary>
+    public IReadOnlyList<RowVm> FilteredRows { get; }
     public IReadOnlyList<RowVm> Rows { get; }
+    public int VisibleCount => Rows.Count;
     public IReadOnlyList<TabVm> Tabs { get; }
+
+    private string MakeAside()
+    {
+        if (Section.CountNoun is not { Length: > 0 } noun) return Section.Aside ?? string.Empty;
+        var parts = new List<string> { Rows.Count == 1 ? $"1 {noun}" : $"{Rows.Count:N0} {noun}s" };
+        var levels = Rows.Select(r => r.Row.Level).Where(l => l > 0).ToList();
+        if (levels.Count > 0) parts.Add(levels.Min() == levels.Max() ? $"level {levels.Min()}" : $"levels {levels.Min()}–{levels.Max()}");
+        if (!string.IsNullOrEmpty(Section.Aside)) parts.Add(Section.Aside);
+        return string.Join(" · ", parts);
+    }
 
     private int First => Section.ShowFirst > 0 ? Section.ShowFirst : Rows.Count > DefaultFirst + 5 ? DefaultFirst : 0;
 
@@ -268,25 +377,38 @@ public sealed class SectionVm : ObservableObject
             if (_selectedTab is not null) _selectedTab.IsSelected = false;
             _selectedTab = value;
             _selectedTab.IsSelected = true;
+            if (Kind == SectionKind.Switch)
+            {
+                _services.Settings.RecipeSort = Tabs.ToList().IndexOf(value);
+                _services.Settings.Save();
+            }
             OnPropertyChanged();
         }
     }
 
-    public IEnumerable<RowVm> AllRows() => Rows.Concat(Tabs.SelectMany(t => t.Sections.SelectMany(s => s.AllRows())));
+    /// <summary>This section and those inside its tabs (for a switch, only the chosen tab's: the others show the same rows).</summary>
+    public IEnumerable<SectionVm> WithInner()
+    {
+        yield return this;
+        var tabs = Kind == SectionKind.Switch ? (SelectedTab is null ? Enumerable.Empty<TabVm>() : new[] { SelectedTab }) : Tabs;
+        foreach (var inner in tabs.SelectMany(t => t.Sections).SelectMany(s => s.WithInner())) yield return inner;
+    }
+
+    public IEnumerable<RowVm> AllRows() => WithInner().SelectMany(s => s.Rows);
 }
 
-/// <summary>One tab of a tabbed section (a boss): its number, name and own sections.</summary>
+/// <summary>One tab of a tabbed section (a boss), or one way of a switch ("Type"): its number, name and own sections.</summary>
 public sealed class TabVm : ObservableObject
 {
     private readonly SectionVm _owner;
     private bool _isSelected;
 
-    public TabVm(PageTab tab, int number, SectionVm owner, MapImages maps, IconLibrary icons)
+    public TabVm(PageTab tab, int number, SectionVm owner, PageServices services)
     {
         Tab = tab;
         Number = number;
         _owner = owner;
-        Sections = tab.Sections.Select(s => new SectionVm(s, maps, icons)).ToList();
+        Sections = tab.Sections.Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
         SelectCommand = new RelayCommand(() => _owner.SelectedTab = this);
     }
 
@@ -309,21 +431,24 @@ public sealed class TabVm : ObservableObject
     }
 }
 
+/// <summary>A dot on a step's small map: where a creature stands, in its colour.</summary>
+public sealed record MiniDot(double Left, double Top, Brush Fill);
+
 /// <summary>One row: a name that may open a page, with its kind, detail, tags, chance bar, step number or map.</summary>
 public sealed class RowVm : ObservableObject
 {
-    private readonly MapImages _maps;
-    private readonly IconLibrary _icons;
+    private readonly PageServices _services;
     private BitmapSource? _miniMap;
     private bool _miniMapRequested;
     private BitmapSource? _iconImage;
     private bool _iconRequested;
+    private TooltipVm? _itemTooltip;
+    private bool _tooltipRequested;
 
-    public RowVm(PageRow row, MapImages maps, IconLibrary icons, bool first)
+    public RowVm(PageRow row, PageServices services, bool first)
     {
         Row = row;
-        _maps = maps;
-        _icons = icons;
+        _services = services;
         IsFirst = first;
     }
 
@@ -348,12 +473,29 @@ public sealed class RowVm : ObservableObject
 
     private async Task LoadIconAsync()
     {
-        var icon = Row.Icon ?? (Row.Link is { } link ? await _icons.LookUpAsync(link.Kind, link.Id) : null);
+        var icon = Row.Icon ?? (Row.Link is { } link ? await _services.Icons.LookUpAsync(link.Kind, link.Id) : null);
         if (icon is null) return;
-        _iconImage = await _icons.GetAsync(icon);
+        _iconImage = await _services.Icons.GetAsync(icon);
         if (_iconImage is null) return;
         OnPropertyChanged(nameof(IconImage));
         OnPropertyChanged(nameof(HasIconImage));
+    }
+
+    /// <summary>The row is an item: hovering it shows the item's tooltip.</summary>
+    public bool IsItem => Row.Link?.Kind == EntityKind.Item;
+
+    /// <summary>The item's in-game tooltip, read from its page the first time it's hovered.</summary>
+    public TooltipVm? ItemTooltip
+    {
+        get
+        {
+            if (!_tooltipRequested && Row.Link is { Kind: EntityKind.Item } link)
+            {
+                _tooltipRequested = true;
+                if (_services.LoadPage(link)?.Tooltip is { Count: > 0 } lines) _itemTooltip = new TooltipVm(lines);
+            }
+            return _itemTooltip;
+        }
     }
 
     public PageRow Row { get; }
@@ -388,17 +530,27 @@ public sealed class RowVm : ObservableObject
 
     public Thickness Indent => new(Row.Indent * 20, 0, 0, 0);
 
-    public bool HasSpot => Row.Spot is not null;
+    public bool HasSpot => Row.Spot is not null || Row.Spawns is { Count: > 0 };
     public string Where => Row.Spot is { } s
         ? string.Create(CultureInfo.InvariantCulture, $"{s.X:0.0}, {s.Y:0.0}")
         : string.Empty;
 
-    /// <summary>A small crop of the zone map around the place, for step cards. Loads (and downloads) on first use.</summary>
+    /// <summary>The creatures this row's dots are, with their colours, for the key under a step's small map.</summary>
+    public IReadOnlyList<MapKeyVm> MapKey => _mapKey ??= MakeKey();
+    private IReadOnlyList<MapKeyVm>? _mapKey;
+    public bool HasMapKey => MapKey.Count > 1;
+
+    private IReadOnlyList<MapKeyVm> MakeKey() =>
+        (Row.Spawns ?? new List<PageSpawns>()).Where(s => Row.Spot is null || s.Map == Row.Spot.Map)
+            .Select((s, i) => new MapKeyVm(s.Label, s.Detail?.Replace(" drop chance", string.Empty) ?? $"{s.Points.Count / 2} spawns", MapColors.Spawns[i % MapColors.Spawns.Length]))
+            .ToList();
+
+    /// <summary>A small crop of the zone map around the place and every spawn, for step cards. Loads (and downloads) on first use.</summary>
     public BitmapSource? MiniMap
     {
         get
         {
-            if (!_miniMapRequested && Row.Spot is { } spot)
+            if (!_miniMapRequested && (Row.Spot ?? FirstSpawnSpot()) is { } spot)
             {
                 _miniMapRequested = true;
                 _ = LoadMiniMapAsync(spot);
@@ -407,47 +559,109 @@ public sealed class RowVm : ObservableObject
         }
     }
 
+    private PageSpot? FirstSpawnSpot() =>
+        Row.Spawns?.FirstOrDefault(s => s.Points.Count >= 2) is { } s ? new PageSpot(s.Map, s.Points[0], s.Points[1]) : null;
+
     public bool HasMiniMap => MiniMap is not null;
+
+    /// <summary>The spawn dots on the small map.</summary>
+    public IReadOnlyList<MiniDot> MiniDots { get; private set; } = Array.Empty<MiniDot>();
 
     private async Task LoadMiniMapAsync(PageSpot spot)
     {
-        var image = await _maps.GetAsync(spot.Map);
+        var image = await _services.Maps.GetAsync(spot.Map);
         if (image is null) return;
-        var (crop, dotX, dotY) = MapImages.Crop(image, spot.X, spot.Y, MiniMapWidth, MiniMapHeight, MiniMapZoom);
+        var spawns = (Row.Spawns ?? new List<PageSpawns>()).Where(s => s.Map == spot.Map).ToList();
+        var points = new List<Point> { new(spot.X, spot.Y) };
+        foreach (var s in spawns)
+            for (var i = 0; i + 1 < s.Points.Count; i += 2) points.Add(new Point(s.Points[i], s.Points[i + 1]));
+        var (crop, place) = MapImages.CropAround(image, points, MiniMapWidth, MiniMapHeight, MiniMapZoom);
         _miniMap = crop;
-        DotLeft = dotX - DotSize / 2;
-        DotTop = dotY - DotSize / 2;
+
+        var dots = new List<MiniDot>();
+        for (var k = 0; k < spawns.Count; k++)
+        {
+            var fill = MapColors.Spawns[k % MapColors.Spawns.Length];
+            for (var i = 0; i + 1 < spawns[k].Points.Count; i += 2)
+            {
+                var at = place(spawns[k].Points[i], spawns[k].Points[i + 1]);
+                dots.Add(new MiniDot(at.X - MiniDotSize / 2, at.Y - MiniDotSize / 2, fill));
+            }
+        }
+        MiniDots = dots;
+        var pin = place(spot.X, spot.Y);
+        DotLeft = pin.X - DotSize / 2;
+        DotTop = pin.Y - DotSize / 2;
+        ShowPin = Row.Number is not null || spawns.Count == 0;
         OnPropertyChanged(nameof(MiniMap));
         OnPropertyChanged(nameof(HasMiniMap));
+        OnPropertyChanged(nameof(MiniDots));
         OnPropertyChanged(nameof(DotLeft));
         OnPropertyChanged(nameof(DotTop));
+        OnPropertyChanged(nameof(ShowPin));
     }
 
     /// <summary>Where the place's dot goes on the small map.</summary>
     public double DotLeft { get; private set; }
     public double DotTop { get; private set; }
+
+    /// <summary>The place's own dot: hidden when the row's spawns are the dots.</summary>
+    public bool ShowPin { get; private set; } = true;
     public const double DotSize = 12;
+    public const double MiniDotSize = 5;
 
     public const int MiniMapWidth = 168, MiniMapHeight = 112;
 
-    /// <summary>How much of the zone the crop shows: 1/3 of its width.</summary>
+    /// <summary>How close the crop can get: 1/3 of the zone's width.</summary>
     private const double MiniMapZoom = 3;
 }
 
-/// <summary>The zone map near the top of a page, with its named points.</summary>
+/// <summary>One creature in a step's small map key: its name, drop chance and colour.</summary>
+public sealed record MapKeyVm(string Label, string Detail, Brush Fill);
+
+/// <summary>
+/// The zone map near the top of a page: a zone's hubs (hover for their quests, click to see them on the big map),
+/// quests away from the hubs, a creature's spawns, a dungeon's entrance.
+/// </summary>
 public sealed class HeroMapVm : ObservableObject
 {
     private BitmapSource? _image;
 
-    public HeroMapVm(PageMap map, MapImages maps)
+    public HeroMapVm(PageViewModel page, int map, IReadOnlyList<PageMarker> markers, IReadOnlyList<PageSpawns>? spawns, MapImages maps)
     {
-        Map = map.Map;
-        Markers = map.Markers.Select(m => new MarkerVm(m)).ToList();
+        Map = map;
+        Markers = markers;
+        Spawns = spawns;
+        _page = page;
         _ = LoadAsync(maps);
     }
 
+    private readonly PageViewModel _page;
+    private IReadOnlyList<MapPlace>? _places;
+
     public int Map { get; }
-    public IReadOnlyList<MarkerVm> Markers { get; }
+    public IReadOnlyList<PageMarker> Markers { get; }
+    public IReadOnlyList<PageSpawns>? Spawns { get; }
+
+    /// <summary>The marks, placed on the map's 1000 × 667 drawing (built when first drawn, once the sections exist).</summary>
+    public IReadOnlyList<MapPlace> Places
+    {
+        get
+        {
+            if (_places is null)
+            {
+                _places = MapContent.Build(_page, Map, compact: true).Places;
+                foreach (var p in _places)
+                {
+                    p.Place(HeroWidth, HeroHeight);
+                    p.Scale = 1.4;   // the 1000-wide drawing is shown at about 70%
+                }
+            }
+            return _places;
+        }
+    }
+
+    public const double HeroWidth = 1000, HeroHeight = 667;
 
     public BitmapSource? Image
     {
@@ -461,25 +675,4 @@ public sealed class HeroMapVm : ObservableObject
     public bool HasImage => Image is not null;
 
     private async Task LoadAsync(MapImages maps) => Image = await maps.GetAsync(Map);
-}
-
-public sealed class MarkerVm
-{
-    public MarkerVm(PageMarker marker)
-    {
-        Marker = marker;
-        // The map is drawn 1000 x 667 (the wiki's pictures' shape); markers are placed in that space.
-        Left = marker.X / 100 * HeroWidth;
-        Top = marker.Y / 100 * HeroHeight;
-    }
-
-    public const double HeroWidth = 1000, HeroHeight = 667;
-
-    public PageMarker Marker { get; }
-    public string Label => Marker.Label;
-    public bool Primary => Marker.Primary;
-    public double Left { get; }
-    public double Top { get; }
-    public double X => Marker.X;
-    public double Y => Marker.Y;
 }

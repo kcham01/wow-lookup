@@ -18,6 +18,8 @@
     <EmbeddedResource Include="Data\FallbackNames.tsv.gz" LogicalName="WowLookup.Core.FallbackNames.tsv.gz" />
     <!-- Icons and qualities from the WoW Forever client's tables. Rebuild with tools/build_icons.py. -->
     <EmbeddedResource Include="Data\Icons.tsv.gz" LogicalName="WowLookup.Core.Icons.tsv.gz" />
+    <EmbeddedResource Include="Data\Spawns.tsv.gz" LogicalName="WowLookup.Core.Spawns.tsv.gz" />
+    <EmbeddedResource Include="Data\Tooltips.tsv.gz" LogicalName="WowLookup.Core.Tooltips.tsv.gz" />
   </ItemGroup>
 
 </Project>

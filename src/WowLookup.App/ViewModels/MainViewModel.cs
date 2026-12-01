@@ -64,14 +64,17 @@ public sealed class MainViewModel : ObservableObject
         Images = new MapImages(_maps);
         Icons = new IconLibrary(Path.Combine(AppPaths.DataFolder, "Icons"));
         Map = new MapPanelViewModel(Images);
+        Settings = AppSettings.Load();
+        Services = new PageServices { Maps = Images, Icons = Icons, Settings = Settings, LoadPage = link => _database.GetPage(link.Kind, link.Id) };
         ShowOnMapCommand = new RelayCommand<RowVm>(row =>
         {
             if (row is not null && CurrentPage is not null) Map.Show(CurrentPage, row);
         });
-        ShowPageMapCommand = new RelayCommand(() =>
+        ShowPageMapCommand = new RelayCommand<string>(group =>
         {
-            if (CurrentPage is not null) Map.ShowPageMap(CurrentPage);
+            if (CurrentPage is not null) Map.ShowPageMap(CurrentPage, group);
         });
+        SetFactionCommand = new RelayCommand<string>(f => Faction = f ?? Faction);
         GoHomeCommand = new RelayCommand(GoHome);
         BrowseCommand = new RelayCommand<string>(Browse);
         RefreshMapsText();
@@ -84,13 +87,42 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The game's icons, shared by every page.</summary>
     public IconLibrary Icons { get; }
 
-    public RelayCommand ShowPageMapCommand { get; }
+    /// <summary>Open the page's map large; the parameter names a group (a hub) to zoom to.</summary>
+    public RelayCommand<string> ShowPageMapCommand { get; }
+
+    /// <summary>The choices the app remembers.</summary>
+    public AppSettings Settings { get; }
+
+    /// <summary>What pages need from the app (pictures, the faction, other pages for tooltips).</summary>
+    public PageServices Services { get; }
+
+    /// <summary>"A" or "H": pages and search leave out what only the other faction can use.</summary>
+    public string Faction
+    {
+        get => Settings.Faction;
+        set
+        {
+            if (value is not ("A" or "H") || value == Settings.Faction) return;
+            Settings.Faction = value;
+            Settings.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAlliance));
+            OnPropertyChanged(nameof(IsHorde));
+            // Show what's open again for this faction.
+            if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false, keepScroll: true);
+            if (HasQuery) _ = RunSearchAsync(_searchText);
+        }
+    }
+
+    public bool IsAlliance => Faction == "A";
+    public bool IsHorde => Faction == "H";
+    public RelayCommand<string> SetFactionCommand { get; }
     public RelayCommand GoHomeCommand { get; }
 
     /// <summary>Open one of the lists to browse: "Zones", "Dungeons", "Classes" or "Professions".</summary>
     public RelayCommand<string> BrowseCommand { get; }
 
-    public const string HomeRail = "Home", ZonesRail = "Zones", DungeonsRail = "Dungeons", ClassesRail = "Classes", ProfessionsRail = "Professions";
+    public const string HomeRail = "Home", ZonesRail = "Zones", DungeonsRail = "Dungeons", RaidsRail = "Raids", ClassesRail = "Classes", ProfessionsRail = "Professions";
 
     /// <summary>Which rail button is lit: follows the page that's open.</summary>
     public string Rail
@@ -102,6 +134,7 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsHomeRail));
             OnPropertyChanged(nameof(IsZonesRail));
             OnPropertyChanged(nameof(IsDungeonsRail));
+            OnPropertyChanged(nameof(IsRaidsRail));
             OnPropertyChanged(nameof(IsClassesRail));
             OnPropertyChanged(nameof(IsProfessionsRail));
         }
@@ -110,6 +143,7 @@ public sealed class MainViewModel : ObservableObject
     public bool IsHomeRail => Rail == HomeRail;
     public bool IsZonesRail => Rail == ZonesRail;
     public bool IsDungeonsRail => Rail == DungeonsRail;
+    public bool IsRaidsRail => Rail == RaidsRail;
     public bool IsClassesRail => Rail == ClassesRail;
     public bool IsProfessionsRail => Rail == ProfessionsRail;
 
@@ -117,6 +151,7 @@ public sealed class MainViewModel : ObservableObject
     {
         ZonesRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ZonesDirectory,
         DungeonsRail => WowLookup.Core.ForeverDb.ForeverDbImporter.DungeonsDirectory,
+        RaidsRail => WowLookup.Core.ForeverDb.ForeverDbImporter.RaidsDirectory,
         ClassesRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ClassesDirectory,
         ProfessionsRail => WowLookup.Core.ForeverDb.ForeverDbImporter.ProfessionsDirectory,
         _ => null,
@@ -128,6 +163,7 @@ public sealed class MainViewModel : ObservableObject
         EntityKind.Directory when link.Id == 2 => DungeonsRail,
         EntityKind.Directory when link.Id == 3 => ClassesRail,
         EntityKind.Directory when link.Id == 4 => ProfessionsRail,
+        EntityKind.Directory when link.Id == 5 => RaidsRail,
         EntityKind.Zone or EntityKind.Quest => ZonesRail,
         EntityKind.Instance => DungeonsRail,
         EntityKind.Class => ClassesRail,
@@ -158,7 +194,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>How many of each kind there are, for the home page's cards.</summary>
     public string ZonesCount => CountText(EntityKind.Zone, "zone");
-    public string DungeonsCount => CountText(EntityKind.Instance, "dungeon and raid", "dungeons and raids");
+    public string DungeonsCount => _dungeons == 1 ? "1 dungeon" : $"{_dungeons:N0} dungeons";
+    public string RaidsCount => _raids == 1 ? "1 raid" : $"{_raids:N0} raids";
+    private int _dungeons, _raids;
     public string ClassesCount => CountText(EntityKind.Class, "class", "classes");
     public string ProfessionsCount => CountText(EntityKind.Profession, "profession");
 
@@ -302,7 +340,11 @@ public sealed class MainViewModel : ObservableObject
         var counts = _database.CountByKind();
         _counts = counts;
         OnPropertyChanged(nameof(ZonesCount));
+        var instances = _database.ListByKind(EntityKind.Instance);
+        _raids = instances.Count(i => i.Subtitle?.StartsWith("Raid", StringComparison.Ordinal) == true);
+        _dungeons = instances.Count - _raids;
         OnPropertyChanged(nameof(DungeonsCount));
+        OnPropertyChanged(nameof(RaidsCount));
         OnPropertyChanged(nameof(ClassesCount));
         OnPropertyChanged(nameof(ProfessionsCount));
         var total = counts.Values.Sum();
@@ -338,15 +380,21 @@ public sealed class MainViewModel : ObservableObject
         // A newer search started while this one ran: drop these results.
         if (cancel.IsCancellationRequested || !ReferenceEquals(cancel, _searchCancel)) return;
 
-        Results.Clear();
-        foreach (var result in results) Results.Add(new ResultRow(result));
+        // What only the other faction can use is left out (its subtitle names that faction).
+        var other = Faction == "A" ? "Horde" : "Alliance";
+        var shown = results.Where(r => r.Subtitle?.Split(" · ").Contains(other) != true).ToList();
+        var hidden = results.Count - shown.Count;
 
-        ResultSummary = results.Count switch
+        Results.Clear();
+        foreach (var result in shown) Results.Add(new ResultRow(result));
+
+        var hiddenText = hidden == 0 ? string.Empty : $" ({hidden:N0} {other}-only left out; switch faction at the top to see them)";
+        ResultSummary = shown.Count switch
         {
             0 when !HasData => "No game data imported yet, so there's nothing to search.",
-            0 => $"Nothing found for “{query.Trim()}”.",
-            1 => "1 result. Press Enter to open it.",
-            _ => $"{results.Count:N0} results",
+            0 => $"Nothing found for “{query.Trim()}”.{hiddenText}",
+            1 => $"1 result. Press Enter to open it.{hiddenText}",
+            _ => $"{shown.Count:N0} results{hiddenText}",
         };
     }
 
@@ -366,7 +414,7 @@ public sealed class MainViewModel : ObservableObject
         ShowPage(link, addToHistory: true);
     }
 
-    private void ShowPage(PageLink link, bool addToHistory)
+    private void ShowPage(PageLink link, bool addToHistory, bool keepScroll = false)
     {
         var page = _database.GetPage(link.Kind, link.Id);
         if (page is null) return;
@@ -383,12 +431,12 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        CurrentPage = new PageViewModel(page, Images, Icons);
+        CurrentPage = new PageViewModel(page, Services);
         Map.Close();
         _leftPageByBack = false;
         Mode = ViewMode.Page;
-        Rail = RailFor(link);
-        PageOpened?.Invoke(this, EventArgs.Empty);
+        Rail = link.Kind == EntityKind.Instance && CurrentPage.Breadcrumb == "Raids" ? RaidsRail : RailFor(link);
+        if (!keepScroll) PageOpened?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Raised after a page opens, so the window can scroll back to the top.</summary>

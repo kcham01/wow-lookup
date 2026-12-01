@@ -245,10 +245,10 @@ public sealed class ForeverDbImporterTests : IDisposable
     public void Npcs_show_title_rare_boss_and_zone()
     {
         var result = Import();
-        Assert.Equal("Weaponsmith · Elwynn Forest", Find(result, EntityKind.Npc, 54).Subtitle);
+        Assert.Equal("Weaponsmith · Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 54).Subtitle);   // friendly to the Alliance only
         Assert.Equal("Rare · level 11 · Elwynn Forest", Find(result, EntityKind.Npc, 61).Subtitle);
         Assert.Equal("Boss · Molten Core", Find(result, EntityKind.Npc, 11502).Subtitle);
-        Assert.Equal("Elwynn Forest", Find(result, EntityKind.Npc, 197).Subtitle);
+        Assert.Equal("Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 197).Subtitle);
         Assert.Equal("Forest Spider", Find(result, EntityKind.Npc, 30).Name);
         Assert.Equal("Flesh Eater", Find(result, EntityKind.Npc, 3).Name);
     }
@@ -269,7 +269,7 @@ public sealed class ForeverDbImporterTests : IDisposable
         Assert.Equal("Level 1 · Elwynn Forest · Alliance · New in Forever", Find(result, EntityKind.Quest, 92479).Subtitle);
         Assert.Equal("Level 51 · Alliance", Find(result, EntityKind.Quest, 614).Subtitle);
         Assert.Equal("Level 30 · Durotar · Horde", Find(result, EntityKind.Quest, 2).Subtitle);
-        Assert.Equal("Level 2 · Elwynn Forest · New in Forever", Find(result, EntityKind.Quest, 91741).Subtitle);
+        Assert.Equal("Level 2 · Elwynn Forest · Alliance · New in Forever", Find(result, EntityKind.Quest, 91741).Subtitle);   // only Alliance races can take it
     }
 
     [Fact]
@@ -409,10 +409,19 @@ public sealed class ForeverDbImporterTests : IDisposable
         Assert.Contains(page.Tags, t => t.Text == "Legendary");
         Assert.Contains(page.Tags, t => t.Text == "One-hand sword");
         Assert.Contains(page.Tags, t => t.Text == "Requires level 60");
-        Assert.Contains(page.Stats, s => s.Label == "Damage per second" && s.Value == "61.8");
-        Assert.Contains(page.Stats, s => s.Label == "Agility" && s.Value == "+5");
-        Assert.Contains(page.Stats, s => s.Label == "Fire resistance" && s.Value == "+8");
-        Assert.Contains(page.Stats, s => s.Label == "Nature resistance" && s.Value == "+9");
+        // The in-game tooltip: name in its colour, the slot and kind, ForeverDB's stats, the client's other lines.
+        var tooltip = page.Tooltip!.Select(l => l.Text).ToList();
+        Assert.Equal("Thunderfury, Blessed Blade of the Windseeker", tooltip[0]);
+        Assert.Equal(Pages.Tone.Legendary, page.Tooltip![0].Tone);
+        Assert.Contains(page.Tooltip, l => l.Text == "One-hand" && l.Right == "Sword");
+        Assert.Contains("(61.8 damage per second)", tooltip);
+        Assert.Contains("+5 Agility", tooltip);
+        Assert.Contains("+8 Fire Resistance", tooltip);
+        Assert.Contains("+9 Nature Resistance", tooltip);
+        Assert.Contains("Binds when picked up", tooltip);
+        Assert.Contains(page.Tooltip, l => l.Text.StartsWith("Chance on hit:", StringComparison.Ordinal) && l.Tone == Pages.Tone.Uncommon);
+        // The client's damage range agrees with ForeverDB's DPS (82 - 153 at 1.90 is 61.8), so it's shown.
+        Assert.Contains(page.Tooltip, l => l.Text == "82 - 153 Damage" && l.Right == "Speed 1.90");
         Assert.Contains(page.Facts, f => f.Label == "Effects");   // stat 999 isn't named, so the page says there's more
 
         // Swords: warriors and mages, not priests.
@@ -438,16 +447,24 @@ public sealed class ForeverDbImporterTests : IDisposable
         Assert.Contains(warrior.Sections, s => s.Title == "Weapons" && s.Rows.Any(r => r.Text == "Sword"));
         Assert.Contains(warrior.Facts, f => f.Label == "Dual wield" && f.Value == "from level 20");
 
-        // Alchemy, by skill.
+        // Alchemy: recipes by skill rank or by type, a switch between the two.
         var alchemy = Page(result, EntityKind.Profession, 171);
-        Assert.Contains(alchemy.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Spell, 7183));
+        var recipes = Assert.Single(alchemy.Sections, s => s.Kind == Pages.SectionKind.Switch);
+        Assert.Equal(new[] { "Skill rank", "Type" }, recipes.Tabs!.Select(t => t.Title));
+        foreach (var tab in recipes.Tabs!)
+            Assert.Contains(tab.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Spell, 7183));
+        Assert.Contains(recipes.Tabs![0].Sections, s => s.Title == "Apprentice");
 
         // The lists to browse are pages without search entries.
         Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Directory);
         var zones = Page(result, EntityKind.Directory, ForeverDbImporter.ZonesDirectory);
         Assert.Contains(zones.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Zone, 1429));
+        // Raids have their own list; dungeons don't include them.
+        var raids = Page(result, EntityKind.Directory, ForeverDbImporter.RaidsDirectory);
+        Assert.Equal("Raids", raids.Title);
+        Assert.Contains(raids.Sections, s => s.Title == "40 players" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Instance, 409)));
         var dungeons = Page(result, EntityKind.Directory, ForeverDbImporter.DungeonsDirectory);
-        Assert.Contains(dungeons.Sections, s => s.Title == "Raids" && s.Rows.Any(r => r.Link == new Pages.PageLink(EntityKind.Instance, 409)));
+        Assert.DoesNotContain(dungeons.Sections.SelectMany(s => s.Rows), r => r.Link == new Pages.PageLink(EntityKind.Instance, 409));
     }
 
     [Fact]

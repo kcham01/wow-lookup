@@ -149,17 +149,6 @@ public static partial class ForeverDbImporter
     private static PageText LinkText(string text, PageLink? link) => new() { Text = text, Link = link };
 
     /// <summary>The map where most of these places are, with a marker for each place on it.</summary>
-    private static PageMap? MapFor(PageContext c, IReadOnlyList<SpotOf> spots, string label, int max = 24)
-    {
-        if (spots.Count == 0) return null;
-        var map = spots.GroupBy(s => s.Spot.Map).OrderByDescending(g => g.Count()).First();
-        if (Maps.ZoneMaps.For(map.Key) is null) return null;
-        var page = new PageMap { Map = map.Key };
-        foreach (var s in map.Take(max))
-            page.Markers.Add(new PageMarker { X = s.Spot.X, Y = s.Spot.Y, Label = label, Primary = page.Markers.Count == 0 });
-        return page;
-    }
-
     private static string Where(PageContext c, Spot spot) =>
         string.Create(CultureInfo.InvariantCulture, $"{c.X.ZoneName(spot.Map) ?? "Map " + spot.Map} · {spot.X:0.0}, {spot.Y:0.0}");
 

@@ -144,6 +144,7 @@ public static partial class ForeverDbImporter
         if (x.Rares.TryGetValue(id, out var rare)) parts.Add(RareLabel(rare));
         if (x.BossOf.TryGetValue(id, out var inst) && x.Instances.TryGetValue(inst, out var instance)) parts.Add("Boss · " + instance.Name);
         else if (x.NpcSpots.TryGetValue(id, out var spots) && x.ZoneName(spots[0].Spot.Map) is { } zone) parts.Add(zone);
+        if (ForeverDbIndex.SideName(ForeverDbIndex.NpcSide(id)) is { } side) parts.Add(side);
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 

@@ -50,6 +50,36 @@ public sealed class MapImages
     }
 
     /// <summary>
+    /// The smallest piece of the map, shaped like <paramref name="width"/> x <paramref name="height"/>, that shows
+    /// every point (x, y in percent) with some room around them, but never more than <paramref name="maxZoom"/>
+    /// times closer than the whole zone. Returns the picture and where a point lands on it.
+    /// </summary>
+    public static (BitmapSource Image, Func<double, double, Point> Place) CropAround(
+        BitmapSource image, IReadOnlyList<Point> points, int width, int height, double maxZoom)
+    {
+        var w = image.PixelWidth;
+        var h = image.PixelHeight;
+        var x0 = points.Min(p => p.X) / 100 * w;
+        var x1 = points.Max(p => p.X) / 100 * w;
+        var y0 = points.Min(p => p.Y) / 100 * h;
+        var y1 = points.Max(p => p.Y) / 100 * h;
+        var aspect = (double)width / height;
+        var cropW = Math.Max(Math.Max((x1 - x0) * 1.35, (y1 - y0) * 1.35 * aspect), w / maxZoom);
+        cropW = Math.Min(cropW, w);
+        var cropH = cropW / aspect;
+        if (cropH > h)
+        {
+            cropH = h;
+            cropW = cropH * aspect;
+        }
+        var left = Math.Clamp((x0 + x1) / 2 - cropW / 2, 0, w - cropW);
+        var top = Math.Clamp((y0 + y1) / 2 - cropH / 2, 0, h - cropH);
+        var crop = new CroppedBitmap(image, new Int32Rect((int)left, (int)top, Math.Max(1, (int)cropW), Math.Max(1, (int)cropH)));
+        crop.Freeze();
+        return (crop, (x, y) => new Point((x / 100 * w - (int)left) / (int)cropW * width, (y / 100 * h - (int)top) / (int)cropH * height));
+    }
+
+    /// <summary>
     /// A piece of the map around a point (x, y in percent), <paramref name="zoom"/> times closer than the whole zone,
     /// shaped like <paramref name="width"/> x <paramref name="height"/>. The point stays in the middle unless that
     /// would go past the map's edge.
