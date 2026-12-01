@@ -187,6 +187,27 @@ public static partial class ForeverDbImporter
         };
     }
 
+    /// <summary>Recipes by type: what's worn or wielded first (weapons, then armor heaviest first), then the rest A to Z, then "Other".</summary>
+    private static int GroupOrder(string group) => group switch
+    {
+        "Weapons" => 0,
+        "Plate armor" => 1,
+        "Mail armor" => 2,
+        "Leather armor" => 3,
+        "Cloth armor" => 4,
+        "Shields" => 5,
+        "Cloaks" => 6,
+        "Rings, necklaces and trinkets" => 7,
+        "Held in off hand" => 8,
+        "Relics (librams, idols, totems)" => 9,
+        "Shirts" => 10,
+        "Tabards" => 11,
+        "Cosmetic clothing" => 12,
+        _ when group.EndsWith(" enchantments", StringComparison.Ordinal) => 13,
+        "Other" => 100,
+        _ => 50,
+    };
+
     /// <summary>Dungeons grouped by the level they're done at.</summary>
     private static string DungeonBracket(int levelHi) => levelHi switch
     {
@@ -255,7 +276,7 @@ public static partial class ForeverDbImporter
 
         // By type: what it makes (plate armor, potions, bags ...), A to Z, each by skill.
         var byType = new PageTab { Title = "Type" };
-        foreach (var group in recipes.GroupBy(rc => RecipeGroup(x, rc)).OrderBy(g => g.Key == "Other" ? 1 : 0).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        foreach (var group in recipes.GroupBy(rc => RecipeGroup(x, rc)).OrderBy(g => GroupOrder(g.Key)).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var list = group.ToList();
             var section = new PageSection

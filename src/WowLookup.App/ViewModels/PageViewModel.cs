@@ -128,7 +128,8 @@ public sealed class PageViewModel : ObservableObject
         if (page.Map is { } map)
         {
             var markers = map.Markers.Where(m => m.Side is null || m.Side == faction).ToList();
-            if (markers.Count > 0 || map.Spawns is { Count: > 0 }) HeroMap = new HeroMapVm(this, map.Map, markers, map.Spawns, services.Maps);
+            var anyRowHere = AllRows().Any(r => r.Row.Spot?.Map == map.Map);
+            if (markers.Count > 0 || map.Spawns is { Count: > 0 } || anyRowHere) HeroMap = new HeroMapVm(this, map.Map, markers, map.Spawns, services.Maps);
         }
 
         KindLabel = page.Kind switch
@@ -507,7 +508,8 @@ public sealed class RowVm : ObservableObject
     public Brush IconFill => ToneBrushes.Soft(Row.Tone);
     public string IconLetter => Row.Text.Length > 0 ? Row.Text[..1].ToUpperInvariant() : "?";
 
-    public string Sub => Row.Sub ?? string.Empty;
+    /// <summary>The line under the name; left out when the map key under it says the same (who drops it, how often).</summary>
+    public string Sub => HasMapKey && Row.Sub?.StartsWith("From ", StringComparison.Ordinal) == true ? string.Empty : Row.Sub ?? string.Empty;
     public bool HasSub => Sub.Length > 0;
     public string Detail => Row.Detail ?? string.Empty;
     public bool HasDetail => Detail.Length > 0;

@@ -85,13 +85,13 @@
         <!-- A pin ("1", "!"), a spawn dot, or a hub with its name, centred on its place and drawn at 1 / zoom -->
         <DataTemplate x:Key="PlaceTemplate" DataType="{x:Type vm:MapPlace}">
             <Canvas x:Name="Root" RenderTransform="{Binding Scale, Converter={StaticResource ScaleTransform}}">
-                <Button x:Name="DotMark" Style="{StaticResource PlaceButton}" Canvas.Left="-5" Canvas.Top="-5" ToolTip="{Binding ToolTipText}"
+                <Button x:Name="DotMark" Style="{StaticResource PlaceButton}" Canvas.Left="-4" Canvas.Top="-4" ToolTip="{Binding ToolTipText}"
                         Visibility="{Binding IsDot, Converter={StaticResource ShowWhenTrue}}">
-                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{Binding Fill}" Stroke="#E60A0B0E" StrokeThickness="1.5" />
+                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{Binding Fill}" Stroke="#E60A0B0E" StrokeThickness="1.2" />
                 </Button>
-                <Button x:Name="PinMark" Style="{StaticResource PlaceButton}" Canvas.Left="-12" Canvas.Top="-12" ToolTip="{Binding ToolTipText}"
+                <Button x:Name="PinMark" Style="{StaticResource PlaceButton}" Canvas.Left="-11" Canvas.Top="-11" ToolTip="{Binding ToolTipText}"
                         Visibility="{Binding IsPin, Converter={StaticResource ShowWhenTrue}}">
-                    <Grid Width="24" Height="24">
+                    <Grid Width="22" Height="22">
                         <Ellipse x:Name="PinCircle" Fill="{Binding Fill}" Stroke="#FF0A0B0E" StrokeThickness="2" />
                         <TextBlock Text="{Binding Glyph}" FontSize="12.5" FontWeight="Bold" Foreground="#FF0A0B0E"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -103,7 +103,7 @@
                         <Ellipse x:Name="HubDot" Width="20" Height="20" Fill="{Binding Fill}" Stroke="#FF0A0B0E" StrokeThickness="3" />
                         <Border x:Name="HubLabel" CornerRadius="6" Padding="8,2,8,3" Margin="6,-1,0,0" VerticalAlignment="Center"
                                 Background="#E60A0B0E" BorderBrush="#33FFFFFF" BorderThickness="1">
-                            <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
                         </Border>
                     </StackPanel>
                 </Button>
@@ -113,10 +113,10 @@
                     <Setter TargetName="Root" Property="Opacity" Value="0.22" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                    <Setter TargetName="Dot" Property="Width" Value="14" />
-                    <Setter TargetName="Dot" Property="Height" Value="14" />
-                    <Setter TargetName="DotMark" Property="Canvas.Left" Value="-7" />
-                    <Setter TargetName="DotMark" Property="Canvas.Top" Value="-7" />
+                    <Setter TargetName="Dot" Property="Width" Value="12" />
+                    <Setter TargetName="Dot" Property="Height" Value="12" />
+                    <Setter TargetName="DotMark" Property="Canvas.Left" Value="-6" />
+                    <Setter TargetName="DotMark" Property="Canvas.Top" Value="-6" />
                     <Setter TargetName="Dot" Property="Stroke" Value="#FFFFFFFF" />
                     <Setter TargetName="PinCircle" Property="Stroke" Value="#FFFFFFFF" />
                     <Setter TargetName="HubDot" Property="Stroke" Value="#FFFFFFFF" />

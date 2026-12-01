@@ -128,7 +128,14 @@ public sealed class MapEntry : ObservableObject
     public string Hover { get; init; } = string.Empty;
 
     public List<MapPlace> Places { get; } = new();
-    public bool HasPlaces => Places.Count > 0;
+
+    /// <summary>The lines under this one (a step's droppers).</summary>
+    public List<MapEntry> Children { get; } = new();
+
+    /// <summary>Its own marks and its children's: what zooming to it, or hovering it, shows.</summary>
+    public IReadOnlyList<MapPlace> AllPlaces => Places.Concat(Children.SelectMany(c => c.Places)).Distinct().ToList();
+
+    public bool HasPlaces => Places.Count > 0 || Children.Any(c => c.Places.Count > 0);
 
     public bool IsHighlighted
     {
@@ -208,8 +215,9 @@ public static class MapContent
         }
 
         // A line for each creature or object whose spawns are on this map (once each, however many lines show them).
-        void AddSpawns(MapGroup group, IEnumerable<PageSpawns>? list, bool child)
+        void AddSpawns(MapGroup group, IEnumerable<PageSpawns>? list, MapEntry? parent)
         {
+            var child = parent is not null;
             foreach (var spawns in list ?? Enumerable.Empty<PageSpawns>())
             {
                 if (spawns.Map != map || !seenSpawns.Add((spawns.Label, spawns.Map, spawns.Points.Count))) continue;
@@ -227,6 +235,7 @@ public static class MapContent
                 };
                 Dots(spawns, entry);
                 group.Entries.Add(entry);
+                parent?.Children.Add(entry);
             }
         }
 
@@ -235,7 +244,8 @@ public static class MapContent
         if (page.HeroMap is { } hero && hero.Map == map)
         {
             var group = new MapGroup { Title = page.Page.Kind == EntityKind.Zone ? "Quest hubs" : page.Title };
-            foreach (var marker in hero.Markers)
+            // A creature's own map: its spawns say where it is; the marker for its busiest spot would only repeat it.
+            foreach (var marker in hero.Spawns is { Count: > 0 } ? Enumerable.Empty<PageMarker>() : hero.Markers)
             {
                 var isHub = page.Page.Kind == EntityKind.Zone;
                 var quests = isHub ? page.AllSections().FirstOrDefault(s => s.Title == marker.Label)?.VisibleCount ?? 0 : 0;
@@ -261,7 +271,7 @@ public static class MapContent
                 }
                 group.Entries.Add(entry);
             }
-            AddSpawns(group, hero.Spawns, child: false);
+            AddSpawns(group, hero.Spawns, null);
             if (group.Entries.Count > 0) groups.Add(group);
         }
 
@@ -302,7 +312,9 @@ public static class MapContent
                 // small map a zone's quests are shown by their hub.
                 var pinned = spot is not null && (row.Row.Number is not null || spawnsHere.Count == 0) && !(compact && inHub);
                 if (pinned) Pin(spot!.X, spot.Y, glyph, entry.Swatch, entry);
-                AddSpawns(group, spawnsHere, child: true);
+                AddSpawns(group, spawnsHere, entry);
+                // A line with nothing of its own on this map (its spawns are already shown above) isn't listed.
+                if (!entry.HasPlaces && !(compact && inHub)) group.Entries.Remove(entry);
             }
             if (group.Entries.Count > 0 && !groups.Contains(group)) groups.Add(group);
         }

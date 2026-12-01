@@ -31,7 +31,9 @@ public partial class MainWindow : Window
         {
             SizeMapFrame();
             ResetMapView();
+            Dispatcher.InvokeAsync(ScalePlaces, System.Windows.Threading.DispatcherPriority.Loaded);
         };
+        MapView.SizeChanged += (_, _) => ScalePlaces();
         _viewModel.Map.FocusRequested += (_, box) => Dispatcher.InvokeAsync(() => ZoomTo(box), System.Windows.Threading.DispatcherPriority.Loaded);
         SizeChanged += (_, _) => SizeMapPanel();
         Loaded += (_, _) => SizeMapPanel();
@@ -136,7 +138,7 @@ public partial class MainWindow : Window
     /// <summary>How big pins are drawn: the inverse of the map's zoom, so they stay the same size on screen.</summary>
     public static readonly DependencyProperty PinScaleProperty =
         DependencyProperty.Register(nameof(PinScale), typeof(double), typeof(MainWindow),
-            new PropertyMetadata(1.0, (d, e) => ((MainWindow)d)._viewModel?.Map.SetPinScale((double)e.NewValue)));
+            new PropertyMetadata(1.0, (d, e) => ((MainWindow)d).ScalePlaces()));
 
     public double PinScale
     {
@@ -145,6 +147,17 @@ public partial class MainWindow : Window
     }
 
     private const double MaxZoom = 8;
+
+    /// <summary>How much the map picture is shrunk to fit the panel.</summary>
+    private double Fit()
+    {
+        var map = _viewModel.Map;
+        var w = MapView.ActualWidth;
+        var h = MapView.ActualHeight;
+        return w > 0 && h > 0 ? Math.Min(w / map.ImageWidth, h / map.ImageHeight) : 0;
+    }
+
+    private void ScalePlaces() => _viewModel?.Map.SetPinScale(PinScale, Fit());
     private Point? _dragFrom;
     private Point _panAtDrag;
 
@@ -152,7 +165,7 @@ public partial class MainWindow : Window
     private void SizeMapPanel()
     {
         var room = ActualWidth - 76;   // less the icon rail
-        MapPanel.Width = Math.Clamp(room * 0.42, 400, 900);
+        MapPanel.Width = Math.Clamp(room * 0.48, 420, 960);
         SizeMapFrame();
     }
 
@@ -187,6 +200,7 @@ public partial class MainWindow : Window
         MapPan.X = w / 2 - cx * zoom;
         MapPan.Y = h / 2 - cy * zoom;
         PinScale = 1 / zoom;
+        ScalePlaces();
         KeepMapInView();
     }
 

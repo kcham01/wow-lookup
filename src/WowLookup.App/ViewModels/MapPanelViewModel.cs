@@ -27,8 +27,8 @@ public sealed class MapPanelViewModel : ObservableObject
     private int _request;
     private double _pinScale = 1;
 
-    /// <summary>How big marks are drawn on the big map's picture at full view (it's shown at about 60% of its size).</summary>
-    private const double PlaceSize = 1.35;
+    /// <summary>How much the picture is shrunk to fit the panel; marks are drawn at its inverse, so they're the same size on screen.</summary>
+    private double _fit = 0.5;
 
     public MapPanelViewModel(MapImages images)
     {
@@ -38,7 +38,7 @@ public sealed class MapPanelViewModel : ObservableObject
         {
             switch (o)
             {
-                case MapEntry entry: Focus(entry.Places); break;
+                case MapEntry entry: Focus(entry.AllPlaces); break;
                 case MapGroup group: Focus(group.Places.ToList()); break;
             }
         });
@@ -128,7 +128,7 @@ public sealed class MapPanelViewModel : ObservableObject
         Places.Clear();
         foreach (var p in places)
         {
-            p.Scale = _pinScale * PlaceSize;
+            p.Scale = _pinScale / _fit;
             p.Place(ImageWidth, ImageHeight);
             Places.Add(p);
         }
@@ -165,7 +165,7 @@ public sealed class MapPanelViewModel : ObservableObject
         if (chosen is not null)
         {
             Highlight(chosen);
-            Focus(chosen.Places);
+            Focus(chosen.AllPlaces);
         }
         else if (selectGroup is not null && groups.FirstOrDefault(g => g.Title == selectGroup) is { } group)
         {
@@ -184,13 +184,13 @@ public sealed class MapPanelViewModel : ObservableObject
     /// <summary>Light up a line's marks and dim the rest; null puts everything back.</summary>
     public void Highlight(MapEntry? entry)
     {
-        var lit = entry?.Places.ToHashSet();
+        var lit = entry?.AllPlaces.ToHashSet();
         foreach (var p in Places)
         {
             p.IsHighlighted = lit?.Contains(p) == true;
             p.IsDimmed = lit is not null && !p.IsHighlighted;
         }
-        foreach (var e in Groups.SelectMany(g => g.Entries)) e.IsHighlighted = ReferenceEquals(e, entry);
+        foreach (var e in Groups.SelectMany(g => g.Entries)) e.IsHighlighted = ReferenceEquals(e, entry) || entry?.Children.Contains(e) == true;
     }
 
     /// <summary>A mark is hovered: light up its lines in the list.</summary>
@@ -205,10 +205,14 @@ public sealed class MapPanelViewModel : ObservableObject
         FocusRequested?.Invoke(this, new Rect(new Point(places.Min(p => p.X), places.Min(p => p.Y)), new Point(places.Max(p => p.X), places.Max(p => p.Y))));
     }
 
-    /// <summary>Marks keep their size on screen whatever the zoom: they're drawn at 1 / zoom.</summary>
-    public void SetPinScale(double scale)
+    /// <summary>
+    /// Marks keep their size on screen whatever the zoom and however much the picture is shrunk to fit: they're
+    /// drawn at 1 / (zoom × fit).
+    /// </summary>
+    public void SetPinScale(double scale, double fit)
     {
         _pinScale = scale;
-        foreach (var p in Places) p.Scale = scale * PlaceSize;
+        if (fit > 0) _fit = fit;
+        foreach (var p in Places) p.Scale = _pinScale / _fit;
     }
 }
