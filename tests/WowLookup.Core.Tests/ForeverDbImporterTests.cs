@@ -249,10 +249,10 @@ public sealed class ForeverDbImporterTests : IDisposable
     public void Npcs_show_title_rare_boss_and_zone()
     {
         var result = Import();
-        Assert.Equal("Weaponsmith · Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 54).Subtitle);   // friendly to the Alliance only
+        Assert.Equal("Level 10 · Weaponsmith · Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 54).Subtitle);   // friendly to the Alliance only
         Assert.Equal("Rare · level 11 · Elwynn Forest", Find(result, EntityKind.Npc, 61).Subtitle);
-        Assert.Equal("Boss · Molten Core", Find(result, EntityKind.Npc, 11502).Subtitle);
-        Assert.Equal("Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 197).Subtitle);
+        Assert.Equal("Level 63 · Boss · Molten Core", Find(result, EntityKind.Npc, 11502).Subtitle);
+        Assert.Equal("Level 20 · Elwynn Forest · Alliance", Find(result, EntityKind.Npc, 197).Subtitle);
         Assert.Equal("Forest Spider", Find(result, EntityKind.Npc, 30).Name);
         Assert.Equal("Flesh Eater", Find(result, EntityKind.Npc, 3).Name);
     }
@@ -277,10 +277,12 @@ public sealed class ForeverDbImporterTests : IDisposable
     }
 
     [Fact]
-    public void Classic_quests_players_were_never_offered_are_left_out()
+    public void Classic_quests_ForeverDB_calls_gone_stay_when_players_have_done_them_in_Forever()
     {
+        // ForeverDB lists Sweet Amber as gone; QuestieDB's traces show players completing it in Forever.
         var result = Import();
-        Assert.DoesNotContain(result.Records, r => r.Kind == EntityKind.Quest && r.Id == 48);
+        Assert.Contains(result.Records, r => r.Kind == EntityKind.Quest && r.Id == 48);
+        Assert.Contains(result.Checks, c => c.Contains("calls gone are kept"));
     }
 
     [Fact]
@@ -480,7 +482,8 @@ public sealed class ForeverDbImporterTests : IDisposable
         var page = Page(Import(), EntityKind.Instance, 33);
         Assert.Contains(page.Tags, t => t.Text == "Dungeon");
         Assert.Equal(1421, page.Map?.Map);
-        Assert.Equal(44.72, Assert.Single(page.Map!.Markers).X);
+        // DonData's entrance, checked by hand in the game, wins over the gear finder's point.
+        Assert.Equal(44.8, Assert.Single(page.Map!.Markers).X);
         Assert.Contains(page.Summary, t => t.Text == "Silverpine Forest");
     }
 

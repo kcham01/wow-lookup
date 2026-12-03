@@ -78,6 +78,26 @@ internal sealed partial class ForeverDbIndex
             inst.Entrance = (d.EntranceMap, d.X, d.Y);
             Checks.Add($"Added \"{d.Name}\" ({d.Map}): a Forever dungeon ForeverDB doesn't list yet (no bosses or loot known).");
         }
+        // Entrances checked by hand in the game (DonData); they also say which zone a dungeon is in when ForeverDB's
+        // zone has none of its entrances (City of Dalaran: Alterac Mountains, not Silverpine Forest).
+        static string Key(string name)
+        {
+            var n = name.ToLowerInvariant().Replace("the ", string.Empty).Replace(": wetlands", string.Empty).Trim();
+            return n switch { "stormwind stockade" => "stockade", "sunken temple" => "temple of atal'hakkar", _ => n };
+        }
+        var entrances = Verified.Entrances.ToDictionary(kv => Key(kv.Key), kv => kv.Value);
+        foreach (var inst in Instances.Values)
+        {
+            if (!entrances.TryGetValue(Key(inst.Name), out var points)) continue;
+            inst.Entrances = points;
+            var zoneMap = inst.ZoneName is { } zn ? Zones.FirstOrDefault(z => z.Name == zn).Id : 0;
+            if (points.All(p => p.Map != zoneMap) && ZoneName(points[0].Map) is { } entranceZone && entranceZone != inst.ZoneName)
+            {
+                Checks.Add($"{inst.Name}: the entrance is in {entranceZone} (checked in the game), not {(string.IsNullOrEmpty(inst.ZoneName) ? "anywhere ForeverDB knows" : inst.ZoneName)}.");
+                inst.ZoneName = entranceZone;
+            }
+        }
+
         // A battleground isn't a zone to quest in.
         if (Table("battlegrounds") is { } bgs)
             foreach (var (_, value) in bgs.IntegerEntries())
@@ -104,6 +124,66 @@ internal sealed partial class ForeverDbIndex
             Checks.Add($"{z.Name} has no level range in ForeverDB: {At(0.1)}–{At(0.9)} from its {levels.Count} quests.");
         }
     }
+
+    internal readonly VerifiedData Verified = VerifiedData.Instance;
+    private int NamesFromVerified, GoneButSeen;
+
+    /// <summary>
+    /// NPCs the data points at (quest givers, turn-ins, droppers, spawns in Forever) that ForeverDB has no name for,
+    /// so they read "NPC 32333": their names from Wowhead Forever by way of QuestieDB. Others aren't added.
+    /// </summary>
+    private void NameUnnamedNpcs()
+    {
+        var wanted = new HashSet<int>(SpawnData.Instance.Npcs.Keys);
+        foreach (var q in Quests.Values)
+            foreach (var token in $"{q.Starts} {q.Ends}".Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (token.Length > 1 && token[0] == 'n' && int.TryParse(token[1..], out var npc)) wanted.Add(npc);
+        foreach (var sources in QuestItemSources.Values)
+            foreach (var s in sources)
+                if (s.Kind == EntityKind.Npc) wanted.Add(s.Id);
+        foreach (var id in wanted)
+            if (!NpcNames.ContainsKey(id) && Verified.Npcs.TryGetValue(id, out var npc) && npc.Name is { Length: > 0 } name && !Junk.IsJunk(name))
+            {
+                NpcNames[id] = name;
+                NamesFromVerified++;
+            }
+        if (NamesFromVerified > 0) Checks.Add($"{NamesFromVerified} NPCs had no name in ForeverDB; their names come from Wowhead Forever.");
+    }
+
+    /// <summary>
+    /// Checks every quest against QuestieDB's Forever data (Wowhead Forever plus play-session traces) and fixes what
+    /// disagrees, trusting what players saw in Forever first: the level they completed it at, names Wowhead Forever
+    /// gives where ForeverDB only has a guide placeholder ("Toxic Soil (part 9)"), races, and who starts and ends it
+    /// when ForeverDB has nobody. Each kind of fix is counted in the import's checks.
+    /// </summary>
+    private void CheckQuestsAgainstVerified()
+    {
+        int names = 0, levels = 0, minLevels = 0, givers = 0, enders = 0, sides = 0;
+        foreach (var (id, v) in Verified.Quests)
+        {
+            if (!Quests.TryGetValue(id, out var q)) continue;
+            if (v.Name is { Length: > 0 } name && name != q.Title
+                && (q.Title is null || PartPlaceholder.IsMatch(q.Title) || !q.TitleFromForever))
+            {
+                q.Title = name;
+                names++;
+            }
+            if (v.Level > 0 && v.Level != q.Level) { q.Level = v.Level; levels++; }
+            if (v.RequiredLevel > 0 && v.RequiredLevel != q.MinLevel && v.RequiredLevel <= q.Level) { q.MinLevel = v.RequiredLevel; minLevels++; }
+            if (SpawnData.Side(v.Races) is { } side && q.Side?.Trim().ToLowerInvariant() is not ("a" or "h"))
+            {
+                q.Side = side.ToLowerInvariant();
+                sides++;
+            }
+            if (string.IsNullOrWhiteSpace(q.Starts) && v.Starts is { Length: > 0 }) { q.Starts = v.Starts; givers++; }
+            if (string.IsNullOrWhiteSpace(q.Ends) && v.Ends is { Length: > 0 }) { q.Ends = v.Ends; enders++; }
+        }
+        Checks.Add($"Checked quests against QuestieDB's Forever data (Wowhead Forever and players' sessions): {names} names, " +
+                   $"{levels} levels, {minLevels} required levels and {sides} sides fixed; {givers} givers and {enders} turn-ins added; " +
+                   $"{GoneButSeen} quests ForeverDB calls gone are kept because players have done them in Forever.");
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex PartPlaceholder = new(@"\(part \d+\)\s*$");
 
     /// <summary>"A" or "H" for a creature friendly to only one faction.</summary>
     public static string? NpcSide(int npc) =>

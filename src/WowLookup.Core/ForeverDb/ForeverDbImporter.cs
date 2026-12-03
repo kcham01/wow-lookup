@@ -140,8 +140,12 @@ public static partial class ForeverDbImporter
     internal static string? NpcSubtitle(ForeverDbIndex x, int id)
     {
         var parts = new List<string>();
+        var rareKnown = x.Rares.TryGetValue(id, out var rare);
+        // The level first, as the game's target frame shows it (Wowhead Forever's levels, by way of QuestieDB).
+        if (!rareKnown && x.Verified.Npcs.TryGetValue(id, out var known) && known.MinLevel > 0)
+            parts.Add(known.MaxLevel > known.MinLevel ? $"Level {known.MinLevel}–{known.MaxLevel}" : $"Level {known.MinLevel}");
         if (x.NpcTitles.TryGetValue(id, out var title)) parts.Add(title);
-        if (x.Rares.TryGetValue(id, out var rare)) parts.Add(RareLabel(rare));
+        if (rareKnown) parts.Add(RareLabel(rare!));
         if (x.BossOf.TryGetValue(id, out var inst) && x.Instances.TryGetValue(inst, out var instance)) parts.Add("Boss · " + instance.Name);
         else if (x.NpcSpots.TryGetValue(id, out var spots) && x.ZoneName(spots[0].Spot.Map) is { } zone) parts.Add(zone);
         if (ForeverDbIndex.SideName(ForeverDbIndex.NpcSide(id)) is { } side) parts.Add(side);

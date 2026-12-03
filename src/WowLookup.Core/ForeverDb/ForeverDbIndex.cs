@@ -19,6 +19,8 @@ internal sealed class QuestData
 {
     public int Id;
     public string? Title;
+    /// <summary>The title is what Forever's own quest log showed ForeverDB's players.</summary>
+    public bool TitleFromForever;
     public int Level;
     public int MinLevel;
     public string? Side;
@@ -60,6 +62,9 @@ internal sealed class InstanceData
 
     /// <summary>Where the entrance is, for instances ForeverDB's gear finder doesn't list.</summary>
     public (int Map, double X, double Y)? Entrance;
+
+    /// <summary>Where you walk in, checked by hand in the game (DonData); the first is the main one.</summary>
+    public List<(int Map, double X, double Y)> Entrances = new();
 }
 
 /// <summary>How sure we are that a recipe can be made in Forever.</summary>
@@ -196,6 +201,7 @@ internal sealed partial class ForeverDbIndex
         IndexSpells();
         IndexVendors();
         IndexDropSources();
+        NameUnnamedNpcs();
         IndexTrainers();
         IndexAuctionHouse();
         ClassifyRecipes();
@@ -399,6 +405,7 @@ internal sealed partial class ForeverDbIndex
         {
             var q = GetQuest(id);
             q.Title ??= NonEmpty(f, 0);
+            q.TitleFromForever = q.Title is not null;
             if (q.Level == 0) q.Level = ParseInt(At(f, 1));
             if (q.MinLevel == 0) q.MinLevel = ParseInt(At(f, 2));
             q.ObjectiveText ??= NonEmpty(f, 3);
@@ -434,7 +441,12 @@ internal sealed partial class ForeverDbIndex
         foreach (var (id, f) in Rows(Table("qcQuests")))
         {
             var known = Quests.ContainsKey(id);
-            if (gone?[(long)id] is not null && !known) continue;
+            // ForeverDB calls these Classic quests gone from Forever; players' traces show many still are (Sweet Amber...).
+            if (gone?[(long)id] is not null && !known)
+            {
+                if (!(Verified.Quests.TryGetValue(id, out var seen) && seen.Seen)) continue;
+                GoneButSeen++;
+            }
             var q = GetQuest(id);
             q.Title ??= NonEmpty(f, 0);
             if (q.Level == 0) q.Level = ParseInt(At(f, 1));
@@ -464,6 +476,8 @@ internal sealed partial class ForeverDbIndex
                 if (entry.String(4L) is { Length: > 0 } zone) q.ZoneName ??= zone;
             }
         }
+
+        CheckQuestsAgainstVerified();
 
         // Where each quest starts: Forever's map first, then QuestieDB's, then Classic's.
         foreach (var byMap in new[] { Table("qfByMap"), Table("qqByMap"), Table("qcByMap") })
@@ -766,6 +780,9 @@ internal sealed partial class ForeverDbIndex
 
     // ---------------------------------------------------------------- drop sources for quest items and community counts
 
+    private bool HasQuestItemSource(int item, EntityKind kind, int id) =>
+        QuestItemSources.TryGetValue(item, out var list) && list.Any(s => s.Kind == kind && s.Id == id);
+
     private void IndexDropSources()
     {
         // Measured by ForeverDB players: [item] = "n<creature>:<chance in hundredths of a percent>:<corpses>;..."
@@ -787,16 +804,22 @@ internal sealed partial class ForeverDbIndex
         // Classic quest-item sources: "n<creature>:<drop %> o<object>:<%> ..."
         if (Table("qcItem") is { } qc)
         {
+            // Every source is kept, not only the item's first list: players measured Decrepit and Cursed Darkhounds
+            // for Darkhound Blood, and Classic's Ravenous Darkhound still drops it.
             foreach (var (item, value) in qc.IntegerEntries())
             {
-                if (QuestItemSources.ContainsKey((int)item)) continue;
-                foreach (var part in (value as string ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                var parts = (value as string ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                // A long Classic list is the game's shared loot table (cloth, water): players' counts are better.
+                if (parts.Length > 8 && QuestItemSources.ContainsKey((int)item)) continue;
+                foreach (var part in parts)
                 {
                     var p = part.Split(':');
                     if (p[0].Length < 2) continue;
                     var kind = p[0][0] == 'o' ? EntityKind.Object : EntityKind.Npc;
+                    var sourceId = ParseInt(p[0][1..]);
+                    if (HasQuestItemSource((int)item, kind, sourceId)) continue;
                     double? chance = p.Length > 1 && double.TryParse(p[1], NumberStyles.Float, Inv, out var c) ? c : null;
-                    QuestItemSources.GetOrAdd((int)item).Add(new ChanceSource(kind, ParseInt(p[0][1..]), null, chance, 0, Source.Classic));
+                    QuestItemSources.GetOrAdd((int)item).Add(new ChanceSource(kind, sourceId, null, chance, 0, Source.Classic));
                 }
             }
         }
@@ -806,15 +829,21 @@ internal sealed partial class ForeverDbIndex
         {
             foreach (var (item, value) in qq.IntegerEntries())
             {
-                if (QuestItemSources.ContainsKey((int)item)) continue;
                 foreach (var part in (value as string ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 {
                     if (part.Length < 2) continue;
                     var kind = part[0] == 'o' ? EntityKind.Object : EntityKind.Npc;
+                    if (HasQuestItemSource((int)item, kind, ParseInt(part[1..]))) continue;
                     QuestItemSources.GetOrAdd((int)item).Add(new ChanceSource(kind, ParseInt(part[1..]), null, null, 0, Source.Questie));
                 }
             }
         }
+
+        // Today's QuestieDB (Wowhead Forever): droppers ForeverDB's copy doesn't list yet.
+        foreach (var (item, npcs) in Verified.QuestItemDroppers)
+            foreach (var npc in npcs)
+                if (!HasQuestItemSource(item, EntityKind.Npc, npc))
+                    QuestItemSources.GetOrAdd(item).Add(new ChanceSource(EntityKind.Npc, npc, null, null, 0, Source.Questie));
 
         // Other players' counts: [item] = "creature~chance (hundredths of a percent)~corpses;..."
         if (Table("lcItem") is { } lc)

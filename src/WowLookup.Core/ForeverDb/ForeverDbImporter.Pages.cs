@@ -394,7 +394,8 @@ public static partial class ForeverDbImporter
             page.Sections.Add(section);
         }
 
-        if (facts.DropSource is not null || x.CommunityDrops.ContainsKey(r.Id))
+        // A quest item gets one list of what drops it (below), not this one as well.
+        if ((facts.DropSource is not null || x.CommunityDrops.ContainsKey(r.Id)) && !x.QuestItemSources.ContainsKey(r.Id))
         {
             var section = new PageSection { Title = "Drops in the world" };
             // A boss drop listed above isn't repeated here with Classic's chance.
@@ -428,10 +429,10 @@ public static partial class ForeverDbImporter
         if (x.QuestItemSources.TryGetValue(r.Id, out var questSources)
             && questSources.Where(s => s.Source != Source.Classic || facts.DropSources < GenericDropSources).ToList() is { Count: > 0 } shown)
         {
-            var section = new PageSection { Title = "Quest item drops from" };
+            var section = new PageSection { Title = "Drops from" };
             if (shown.Any(s => s.Source == Source.Classic))
                 section.Note = "Chances marked Classic data are from the original game and may differ in Forever.";
-            foreach (var s in shown.OrderByDescending(s => s.Chance ?? -1))
+            foreach (var s in shown.GroupBy(s => (s.Kind, s.Id)).Select(g => g.OrderByDescending(s => s.Chance ?? -1).First()).OrderByDescending(s => s.Chance ?? -1))
                 section.Rows.Add(c.Row(s.Kind, s.Id, s.Chance is > 0 ? DropDetail(s.Chance.Value, s.Corpses, "corpses") : null, s.Source));
             page.Sections.Add(section);
         }
@@ -570,6 +571,17 @@ public static partial class ForeverDbImporter
             var recipe = x.Recipes[recipes[0]];
             return Sentence("Made with ", Link(EntityKind.Spell, recipe.Spell), $", a {recipe.Profession} recipe" + (recipe.Skill > 0 ? $" (skill {recipe.Skill})." : "."));
         }
+        // A quest item's own list has every creature that drops it, so its sentence counts those.
+        if (x.QuestItemSources.TryGetValue(r.Id, out var questDroppers)
+            && questDroppers.Where(s => s.Source != Source.Classic || facts.DropSources < GenericDropSources)
+                .GroupBy(s => (s.Kind, s.Id)).Select(g => g.OrderByDescending(s => s.Chance ?? -1).First())
+                .OrderByDescending(s => s.Chance ?? -1).ToList() is { Count: > 0 } droppers)
+        {
+            var first = droppers[0];
+            var odds = first.Chance is > 0 ? $" ({Percent(first.Chance.Value)})" : string.Empty;
+            var more = droppers.Count > 1 ? $" and {Plural(droppers.Count - 1, "other creature")}" : string.Empty;
+            return Sentence("A quest item that drops from ", Link(first.Kind, first.Id, first.Name), odds + more + ".");
+        }
         if (facts.DropSource is { } source)
         {
             var link = c.SourceLink(source);
@@ -612,12 +624,25 @@ public static partial class ForeverDbImporter
 
     // ---------------------------------------------------------------- NPCs and objects
 
+    /// <summary>The game's creature ranks: 1 elite, 2 rare elite, 3 boss, 4 rare.</summary>
+    private static string? NpcRank(int rank) => rank switch { 1 => "Elite", 2 => "Rare elite", 3 => "Boss", 4 => "Rare", _ => null };
+
     private static EntityPage NpcPage(PageContext c, EntityRecord r)
     {
         var x = c.X;
         var page = NewPage(r);
+        x.Verified.Npcs.TryGetValue(r.Id, out var known);
+        if (known is { MinLevel: > 0 })
+        {
+            var level = known.MaxLevel > known.MinLevel ? $"{known.MinLevel}–{known.MaxLevel}" : $"{known.MinLevel}";
+            page.Facts.Add(new PageFact { Label = "Level", Value = level });
+            page.Tags.Insert(0, new PageTag { Text = $"Level {level}" });
+        }
+        if (known is { Rank: > 0 } && NpcRank(known.Rank) is { } rank) page.Facts.Add(new PageFact { Label = "Type", Value = rank });
+        if (known is { Health: > 0 }) page.Facts.Add(new PageFact { Label = "Health", Value = known.Health.ToString("N0", CultureInfo.InvariantCulture) });
         page.Facts.Add(new PageFact { Label = "NPC ID", Value = r.Id.ToString(CultureInfo.InvariantCulture) });
-        if (x.NpcTitles.TryGetValue(r.Id, out var title)) page.Facts.Add(new PageFact { Label = "Title", Value = title });
+        if (!x.NpcTitles.TryGetValue(r.Id, out var title) && known?.Title is { Length: > 0 } knownTitle) title = knownTitle;
+        if (title is not null) page.Facts.Add(new PageFact { Label = "Title", Value = title });
         if (x.Trains.TryGetValue(r.Id, out var trains)) page.Facts.Add(new PageFact { Label = "Trains", Value = string.Join(", ", trains.Distinct()) });
 
         if (x.Rares.TryGetValue(r.Id, out var rare))
@@ -1517,7 +1542,16 @@ public static partial class ForeverDbImporter
         // The entrance: "name^kind^map^x^y^zone^src^bosses" (the gear finder's instance list)
         var entrance = x.Table("gfInst")?.String((long)r.Id)?.Split('^');
         int? entranceMap = entrance is not null && ForeverDbIndex.ParseInt(ForeverDbIndex.At(entrance, 2)) is > 0 and var em ? em : null;
-        if (entranceMap is int map && Maps.ZoneMaps.For(map) is not null
+        if (inst.Entrances.Count > 0 && Maps.ZoneMaps.For(inst.Entrances[0].Map) is not null)
+        {
+            var main = inst.Entrances[0].Map;
+            page.Map = new PageMap { Map = main };
+            foreach (var (em2, ex2, ey2) in inst.Entrances.Where(e => e.Map == main))
+                page.Map.Markers.Add(new PageMarker { X = ex2, Y = ey2, Label = $"{inst.Name} entrance", Primary = true });
+            var others = inst.Entrances.Where(e => e.Map != main).Select(e => $"{x.ZoneName(e.Map) ?? "map " + e.Map} {e.X:0.#}, {e.Y:0.#}").Distinct().ToList();
+            if (others.Count > 0) page.Facts.Add(new PageFact { Label = "Also enter from", Value = string.Join("; ", others) });
+        }
+        else if (entranceMap is int map && Maps.ZoneMaps.For(map) is not null
             && double.TryParse(ForeverDbIndex.At(entrance!, 3), NumberStyles.Float, CultureInfo.InvariantCulture, out var ex)
             && double.TryParse(ForeverDbIndex.At(entrance!, 4), NumberStyles.Float, CultureInfo.InvariantCulture, out var ey))
         {

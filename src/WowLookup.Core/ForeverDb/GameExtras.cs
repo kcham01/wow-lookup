@@ -148,3 +148,103 @@ internal sealed class ItemTooltips
         return data;
     }
 }
+
+/// <summary>
+/// Facts from sources outside ForeverDB, used to check and fill it (tools/build_verified.py): QuestieDB's Forever data
+/// (Wowhead Forever plus traces from about 3 million play sessions) and DonData's hand-checked dungeon entrances.
+/// </summary>
+internal sealed class VerifiedData
+{
+    private const string ResourceName = "WowLookup.Core.Verified.tsv.gz";
+
+    private static readonly Lazy<VerifiedData> Shared = new(Load);
+
+    public static VerifiedData Instance => Shared.Value;
+
+    public sealed class Quest
+    {
+        /// <summary>The name from Wowhead Forever, when QuestieDB's Forever data has one.</summary>
+        public string? Name { get; init; }
+        /// <summary>Players have completed it in Forever.</summary>
+        public bool Seen { get; init; }
+        /// <summary>The quest level players saw in Forever, else Wowhead Forever's.</summary>
+        public int Level { get; init; }
+        public int RequiredLevel { get; init; }
+        public int Xp { get; init; }
+        public long Races { get; init; }
+        public string? Starts { get; init; }
+        public string? Ends { get; init; }
+        /// <summary>Starts and ends come from Wowhead Forever or players, not Classic data.</summary>
+        public bool StartsFromForever { get; init; }
+    }
+
+    public sealed class Npc
+    {
+        public string? Name { get; init; }
+        public int MinLevel { get; init; }
+        public int MaxLevel { get; init; }
+        /// <summary>0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare.</summary>
+        public int Rank { get; init; }
+        public int Health { get; init; }
+        public string? Title { get; init; }
+        public string? Friendly { get; init; }
+    }
+
+    public Dictionary<int, Quest> Quests { get; } = new();
+    public Dictionary<int, Npc> Npcs { get; } = new();
+    public Dictionary<int, List<int>> QuestItemDroppers { get; } = new();
+    public Dictionary<string, List<(int Map, double X, double Y)>> Entrances { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private static VerifiedData Load()
+    {
+        var data = new VerifiedData();
+        using var stream = typeof(VerifiedData).Assembly.GetManifestResourceStream(ResourceName);
+        if (stream is null) return data;
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            var f = line.Split('\t');
+            if (f.Length < 3) continue;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(f[2]);
+                var j = doc.RootElement;
+                if (f[0] == "e")
+                {
+                    data.Entrances[f[1]] = j.EnumerateArray().Select(p => (p[0].GetInt32(), p[1].GetDouble(), p[2].GetDouble())).ToList();
+                    continue;
+                }
+                if (!int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) continue;
+                string? S(string k) => j.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                int I(string k) => !j.TryGetProperty(k, out var v) ? 0
+                    : v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out var n) ? n
+                    : v.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(v.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? m : 0;
+                string? L(string k) => j.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Array ? string.Join(' ', v.EnumerateArray().Select(x => x.ToString())) : null;
+                switch (f[0])
+                {
+                    case "q":
+                        data.Quests[id] = new Quest
+                        {
+                            Name = S("n"), Seen = I("seen") == 1, Level = I("tl") > 0 ? I("tl") : I("l"), RequiredLevel = I("r"), Xp = I("xp"),
+                            Races = j.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt64(out var races) ? races : 0, Starts = L("s"), Ends = L("e"), StartsFromForever = I("sf") == 1,
+                        };
+                        break;
+                    case "n":
+                        data.Npcs[id] = new Npc
+                        {
+                            Name = S("n"), MinLevel = I("lo"), MaxLevel = I("hi"), Rank = I("rk"), Health = I("hp"), Title = S("t"), Friendly = S("f"),
+                        };
+                        break;
+                    case "i":
+                        data.QuestItemDroppers[id] = j.EnumerateArray().Where(x => x.ValueKind == System.Text.Json.JsonValueKind.Number).Select(x => x.GetInt32()).ToList();
+                        break;
+                }
+            }
+            catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException)
+            {
+            }
+        }
+        return data;
+    }
+}
