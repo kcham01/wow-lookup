@@ -26,6 +26,7 @@ Lines written (tab-separated): item id, then a JSON object:
     set  item set name                                               $    sell price in copper
     rep  required reputation ("Timbermaw Hold - Honored")            cls  classes that can use it
     fa   "A" or "H" when only one faction's races can use it         c    1 when the values are Classic's
+    rl   the level the client says it needs (every item the client lists)
     st   {stat number: value} and ar (armor), dps: the stats, for the few equippable items ForeverDB's gear table
          lacks (stat numbers are the game's item mod types, as in ForeverDB)
 """
@@ -216,8 +217,10 @@ def main():
                 fa = faction(int(row["AllowableRaces_0"]))
                 if fa:
                     t["fa"] = fa
+                # The client's own required level is what the game shows; kb's can be Classic's (Keen Machete 5 vs 3).
+                t["rl"] = int(row["RequiredLevel"])
                 if int(row["RequiredLevel"]) != it["required_level"]:
-                    report["required level differs (client 71139 wins, in the app's own data)"] += 1
+                    report["required level differs (client 71139 wins)"] += 1
             if t:
                 f.write(f"{iid}\t{json.dumps(t, separators=(',', ':'), ensure_ascii=False)}\n")
                 report["items written"] += 1
@@ -228,10 +231,12 @@ def main():
         for iid, row in sorted(search.items()):
             if iid in known:
                 continue
+            extra = {"rl": int(row["RequiredLevel"])}
             fa = faction(int(row["AllowableRaces_0"]))
             if fa:
-                f.write(f"{iid}\t{json.dumps({'fa': fa})}\n")
+                extra["fa"] = fa
                 report["faction-only items kb lacks"] += 1
+            f.write(f"{iid}\t{json.dumps(extra, separators=(',', ':'))}\n")
 
     for k, v in sorted(report.items()):
         print(f"{k}: {v}")

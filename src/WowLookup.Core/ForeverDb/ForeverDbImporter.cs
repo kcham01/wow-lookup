@@ -114,7 +114,21 @@ public static partial class ForeverDbImporter
     private static IEnumerable<EntityRecord> BuildItems(ForeverDbIndex x)
     {
         foreach (var (id, name) in x.ItemNames)
-            yield return new EntityRecord(EntityKind.Item, id, name, ItemSubtitle(x.ItemFacts(id), x.Professions));
+        {
+            var subtitle = ItemSubtitle(x.ItemFacts(id), x.Professions);
+            // A quest item's line names its likeliest dropper and counts the rest, the same as its page.
+            var facts = ItemFactSet.Parse(x.ItemFacts(id), x.Professions);
+            var droppers = IsQuestItem(x, id) ? QuestDroppers(x, id, facts.DropSources) : new List<ChanceSource>();
+            var first = droppers.Count == 0 ? null
+                : (droppers[0].Kind == EntityKind.Npc ? x.NpcNames.GetValueOrDefault(droppers[0].Id) : x.ObjectNames.GetValueOrDefault(droppers[0].Id)) ?? droppers[0].Name;
+            if (first is not null)
+            {
+                var odds = droppers[0].Chance is > 0 ? $" ({Percent(droppers[0].Chance!.Value)})" : string.Empty;
+                var more = droppers.Count > 1 ? $" and {(droppers.Count - 1).ToString("N0", Inv)} more" : string.Empty;
+                subtitle = (facts.IsNew ? "New in Forever · " : string.Empty) + $"Quest item · drops from {first}{odds}{more}";
+            }
+            yield return new EntityRecord(EntityKind.Item, id, name, subtitle);
+        }
     }
 
     /// <summary>

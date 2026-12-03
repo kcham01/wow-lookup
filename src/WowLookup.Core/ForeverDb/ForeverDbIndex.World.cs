@@ -168,6 +168,7 @@ internal sealed partial class ForeverDbIndex
                 q.Title = name;
                 names++;
             }
+            if (CheckedQuestNames.TryGetValue(id, out var checkedName) && q.Title != checkedName) { q.Title = checkedName; names++; }
             if (v.Level > 0 && v.Level != q.Level) { q.Level = v.Level; levels++; }
             if (v.RequiredLevel > 0 && v.RequiredLevel != q.MinLevel && v.RequiredLevel <= q.Level) { q.MinLevel = v.RequiredLevel; minLevels++; }
             if (SpawnData.Side(v.Races) is { } side && q.Side?.Trim().ToLowerInvariant() is not ("a" or "h"))
@@ -182,6 +183,12 @@ internal sealed partial class ForeverDbIndex
                    $"{levels} levels, {minLevels} required levels and {sides} sides fixed; {givers} givers and {enders} turn-ins added; " +
                    $"{GoneButSeen} quests ForeverDB calls gone are kept because players have done them in Forever.");
     }
+
+    /// <summary>Quest names checked by hand on Wowhead Forever (3 Dec 2026) where ForeverDB has another.</summary>
+    private static readonly Dictionary<int, string> CheckedQuestNames = new()
+    {
+        [5226] = "Return to Chillwind Camp",
+    };
 
     private static readonly System.Text.RegularExpressions.Regex PartPlaceholder = new(@"\(part \d+\)\s*$");
 

@@ -28,6 +28,13 @@ public static partial class ForeverDbImporter
     };
 
     /// <summary>What kind of item it is, in a few words: "One-hand sword", "Mail chest", "Finger", "Potion".</summary>
+    /// <summary>The game's quest item class (12), by the same tables as <see cref="ItemKindText"/>.</summary>
+    internal static bool IsQuestItem(ForeverDbIndex x, int id) =>
+        x.Gear.TryGetValue(id, out var g) ? g.Class == 12
+        : GameIcons.Instance.ItemKinds.TryGetValue(id, out var c) ? c.Class == 12
+        : FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k) ? k.Class == 12
+        : ItemTooltips.Instance.Items.GetValueOrDefault(id)?.Binds == "Quest item";
+
     private static string? ItemKindText(ForeverDbIndex x, int id)
     {
         // The item's class, subclass and slot: ForeverDB's gear table, else the Forever client's Item table,

@@ -308,7 +308,11 @@ public static partial class ForeverDbImporter
         if (x.ItemQuality.TryGetValue(r.Id, out var quality) && ItemTypes.Quality(quality) is { } qualityName)
             page.Tags.Add(new PageTag { Text = qualityName, Tone = QualityTone(quality) });
         if (ItemKindText(x, r.Id) is { } kindText) page.Tags.Add(new PageTag { Text = kindText });
-        var requiredLevel = gear?.RequiredLevel ?? (FallbackNames.Instance.ItemKinds.TryGetValue(r.Id, out var k) ? k.RequiredLevel : 0);
+        // ForeverDB's gear table (Forever's tooltips) first, then the Forever client's item table, which fills items
+        // ForeverDB has no level for (Explosive Arrow 37). Where the two disagree it's logged in docs/data-audit.md.
+        var requiredLevel = gear?.RequiredLevel
+                            ?? ItemTooltips.Instance.Items.GetValueOrDefault(r.Id)?.RequiredLevel
+                            ?? (FallbackNames.Instance.ItemKinds.TryGetValue(r.Id, out var k) ? k.RequiredLevel : 0);
         if (requiredLevel > 1) page.Tags.Add(new PageTag { Text = $"Requires level {requiredLevel}" });
         if (finder?.Unique == true) page.Tags.Add(new PageTag { Text = "Unique" });
         if (facts.IsNew || finder?.New == true) page.Tags.Add(new PageTag { Text = "New in Forever", Tone = Tone.New });
@@ -548,7 +552,9 @@ public static partial class ForeverDbImporter
             var more = known.Count > 1 ? $" (and {Plural(known.Count - 1, "other quest")})" : string.Empty;
             return Sentence("A reward from ", Link(EntityKind.Quest, known[0]), more + ".");
         }
-        if (c.BossDrops.TryGetValue(r.Id, out var bosses) && bosses.OrderByDescending(b => b.Chance).First() is { } boss)
+        // An item hundreds of creatures drop (cloth) isn't a boss's drop, even when a boss's loot table has it too.
+        if (facts.DropSources < GenericDropSources
+            && c.BossDrops.TryGetValue(r.Id, out var bosses) && bosses.OrderByDescending(b => b.Chance).First() is { } boss)
         {
             var bossText = boss.Npc > 0 ? Link(EntityKind.Npc, boss.Npc, boss.BossName) : LinkText(boss.BossName, null);
             bossText.Text = boss.BossName;
@@ -569,13 +575,10 @@ public static partial class ForeverDbImporter
         if (c.MadeBy.TryGetValue(r.Id, out var recipes) && recipes.Count > 0)
         {
             var recipe = x.Recipes[recipes[0]];
-            return Sentence("Made with ", Link(EntityKind.Spell, recipe.Spell), $", a {recipe.Profession} recipe" + (recipe.Skill > 0 ? $" (skill {recipe.Skill})." : "."));
+            return Sentence("Made with ", Link(EntityKind.Spell, recipe.Spell), $", {Article(recipe.Profession)} {recipe.Profession} recipe" + (recipe.Skill > 0 ? $" (skill {recipe.Skill})." : "."));
         }
         // A quest item's own list has every creature that drops it, so its sentence counts those.
-        if (x.QuestItemSources.TryGetValue(r.Id, out var questDroppers)
-            && questDroppers.Where(s => s.Source != Source.Classic || facts.DropSources < GenericDropSources)
-                .GroupBy(s => (s.Kind, s.Id)).Select(g => g.OrderByDescending(s => s.Chance ?? -1).First())
-                .OrderByDescending(s => s.Chance ?? -1).ToList() is { Count: > 0 } droppers)
+        if (IsQuestItem(x, r.Id) && QuestDroppers(x, r.Id, facts.DropSources) is { Count: > 0 } droppers)
         {
             var first = droppers[0];
             var odds = first.Chance is > 0 ? $" ({Percent(first.Chance.Value)})" : string.Empty;
@@ -623,6 +626,19 @@ public static partial class ForeverDbImporter
     }
 
     // ---------------------------------------------------------------- NPCs and objects
+
+    /// <summary>
+    /// Everything that drops a quest item, likeliest first, one entry per creature or object. Classic's lists are left
+    /// out for items on the game's shared loot tables (cloth, water), as on the item page.
+    /// </summary>
+    internal static List<ChanceSource> QuestDroppers(ForeverDbIndex x, int item, int dropSources) =>
+        x.QuestItemSources.TryGetValue(item, out var list)
+            ? list.Where(s => s.Source != Source.Classic || dropSources < GenericDropSources)
+                .GroupBy(s => (s.Kind, s.Id)).Select(g => g.OrderByDescending(s => s.Chance ?? -1).First())
+                .OrderByDescending(s => s.Chance ?? -1).ToList()
+            : new List<ChanceSource>();
+
+    private static string Article(string word) => word.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(word[0])) ? "an" : "a";
 
     /// <summary>The game's creature ranks: 1 elite, 2 rare elite, 3 boss, 4 rare.</summary>
     private static string? NpcRank(int rank) => rank switch { 1 => "Elite", 2 => "Rare elite", 3 => "Boss", 4 => "Rare", _ => null };

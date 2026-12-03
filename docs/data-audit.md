@@ -2,6 +2,44 @@
 
 Every check run against the app's data, what it found and what was done. Newest first.
 
+## 3 Dec 2026 (later): Wowhead Forever by hand, the missing quests, every item
+
+### Wowhead Forever, read in the browser
+
+Checked by hand before Wowhead's bot check stopped the run: Treaty Obligations (51, needs 40, Alliance), Explosive
+Consultation, Sweet Amber (in Forever, level 44), Dark Sacrifice (5646, not "Devouring Plague"), and nine quests
+where the app's names were right and QuestieDB's capitals were wrong (Oh Brother..., Look to the Stars x4,
+Blisters on the Land, In Search of the Excavation Team x2, Quell the Uprising). Fixed: 5226 is "Return to
+Chillwind Camp", not "Point".
+
+### The 815 quests QuestieDB has and the app doesn't
+
+Players' traces cover 80-95% of the app's quests below level 60 but only 15% at 60. So a missing quest below 55
+that no player has done is most likely not in Forever; the 220 at level 60 can't be decided until players get
+there. Groups: 393 whose giver stands in Forever (mostly level 55-60 repeatables: Felwood's corrupted plants and
+salves, Un'Goro crystals, librams), 128 whose giver isn't in Forever's spawns, 84 item-started, 40 Ahn'Qiraj war
+effort, 40 Darkmoon Faire, 32 reputation turn-ins, 29 holiday, 28 class, 21 profession. None added yet.
+
+The reverse: 397 of the app's quests below 50 have no player completions. 155 are new in Forever; most of the
+rest are dungeon quests, repeatables (no XP, so not in the traces) and chain ends. No evidence they're gone.
+
+### Items: all 24,460 item pages against the Forever client (build 71139)
+
+| Check | Result |
+| --- | --- |
+| In the client's item table | all 24,460 |
+| Name | 1 differs by a capital (Al'Aketh / Al'aketh Cuffs) |
+| Quality | all agree |
+| Required level | 15 differ. ForeverDB's gear table (read from Forever's tooltips) is kept where it has one (Keen Machete 5, the client says 3); the client fills the rest (Explosive Arrow 37, Swiftfeather Arrow 60, Spellstone none instead of Classic's 36). |
+| Fractional numbers in tooltips | 173 lines like "Restores 61.2 health". Classic's own tooltips say the same: not a bug. |
+
+Fixed along the way:
+- Quest items' search lines named one dropper with the wrong label ("54.9%, Classic rate ... and 2 more"); they
+  now match the page ("Quest item · drops from Decrepit Darkhound (54.9%) and 3 more"). 2,040 quest items.
+- Linen and Silk Cloth pages opened with a boss ("Drops from Rhahk'Zor in Deadmines"); an item hundreds of
+  creatures drop now opens with its likeliest dropper.
+- "a Engineering recipe" -> "an Engineering recipe".
+
 ## 3 Dec 2026: quests, NPCs, quest items and dungeon entrances against outside sources
 
 ### Sources found and used

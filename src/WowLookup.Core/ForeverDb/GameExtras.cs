@@ -112,6 +112,9 @@ internal sealed class TooltipInfo
     [JsonPropertyName("ar")] public int Armor { get; set; }
 
     [JsonPropertyName("dps")] public double Dps { get; set; }
+
+    /// <summary>The level the Forever client (build 71139) says the item needs; null when the client doesn't list it.</summary>
+    [JsonPropertyName("rl")] public int? RequiredLevel { get; set; }
 }
 
 internal sealed class ItemTooltips
