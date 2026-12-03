@@ -367,7 +367,7 @@ public sealed class ForeverDbImporterTests : IDisposable
             ns.qcByMap = {}
             """);
         var result = Import();
-        Assert.Equal("Level 1 · Alliance · Warrior", Find(result, EntityKind.Quest, 3100).Subtitle);
+        Assert.Equal("Level 1 · Elwynn Forest · Alliance · Warrior", Find(result, EntityKind.Quest, 3100).Subtitle);
         // Quest 3100 needs Kobold Camp Cleanup (7), which anyone can do, so it's listed with the class quests that follow.
         var page = Page(result, EntityKind.Quest, 7);
         var classQuests = Assert.Single(page.Sections, s => s.Title == "Class quests that follow");
