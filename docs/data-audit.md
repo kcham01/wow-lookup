@@ -2,6 +2,16 @@
 
 Every check run against the app's data, what it found and what was done. Newest first.
 
+## 3 Dec 2026 (later): dungeon bosses
+
+- Loot: each of 235 bosses' lists against QuestieDB's npcDrops. Not a usable check: QuestieDB's boss lists hold
+  the whole shared loot table (potions, lockboxes, cloth, recipes) and Season of Discovery items ("Three of
+  Wilds", "Waylaid Supplies"). The app's boss loot is recorded in Forever (kills counted) and stays.
+- 31 boss tabs had no NPC behind them, so they linked nowhere and the NPC pages didn't say "Boss in". 22 now
+  link by name, from ForeverDB's or Wowhead Forever's NPCs (two names differ: "Kirtonos" is Kirtonos the
+  Herald, "Ras Frostwhisperer" is Ras Frostwhisper). Left: Ring of Law, The Vault, Twin Emperors (encounters,
+  not one NPC), The Butcher (Ruins of Lordaeron) and Infurnus (Hall of Thanes): no NPC by that name anywhere.
+
 ## 3 Dec 2026 (later): which zone every quest is on
 
 Each quest's zone in the app against the zone its quest log names (QuestieDB, with the client's area names):

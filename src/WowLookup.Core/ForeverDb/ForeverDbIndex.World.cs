@@ -157,6 +157,46 @@ internal sealed partial class ForeverDbIndex
                        $"their quest log names, {toDungeons} on their dungeon's page.");
     }
 
+    /// <summary>Boss names the client's encounter list spells differently from the NPC.</summary>
+    private static readonly Dictionary<string, string> BossNpcNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Kirtonos"] = "Kirtonos the Herald",
+        ["Ras Frostwhisperer"] = "Ras Frostwhisper",
+    };
+
+    /// <summary>
+    /// 31 boss tabs had no NPC behind them (all of City of Dalaran's, the Excavation Site's, Ruins of Lordaeron's,
+    /// C'Thun, Kirtonos), so they linked nowhere and the NPCs' pages didn't say they're bosses. They're matched by
+    /// name; where several NPCs share it (Mana Elemental), the newest is taken, Forever's own.
+    /// </summary>
+    private void LinkBossesToNpcs()
+    {
+        // Candidates: ForeverDB's NPCs and Wowhead Forever's (QuestieDB); among NPCs sharing a name, an elite or boss
+        // first, then the newest id (Forever's own).
+        var names = NpcNames.Select(kv => (kv.Key, kv.Value))
+            .Concat(Verified.Npcs.Where(kv => kv.Value.Name is { Length: > 0 }).Select(kv => (kv.Key, kv.Value.Name!)));
+        var byName = names.GroupBy(n => n.Item2, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(n => n.Key).Distinct()
+                .OrderByDescending(id => Verified.Npcs.GetValueOrDefault(id)?.Rank > 0).ThenByDescending(id => id).First(),
+                StringComparer.OrdinalIgnoreCase);
+        var linked = 0;
+        foreach (var inst in Instances.Values)
+        {
+            for (var i = 0; i < inst.Bosses.Count; i++)
+            {
+                var (npc, name, loot) = inst.Bosses[i];
+                if (npc > 0 && NpcNames.ContainsKey(npc)) { BossOf.TryAdd(npc, inst.Id); continue; }
+                var lookFor = BossNpcNames.GetValueOrDefault(name, name);
+                if (!byName.TryGetValue(lookFor, out var id)) continue;
+                inst.Bosses[i] = (id, name, loot);
+                if (!NpcNames.ContainsKey(id)) NpcNames[id] = Verified.Npcs[id].Name!;
+                BossOf.TryAdd(id, inst.Id);
+                linked++;
+            }
+        }
+        if (linked > 0) Checks.Add($"{linked} bosses had no NPC behind them; they're linked by name.");
+    }
+
     /// <summary>
     /// Forever's new zones (Riverglades, Mount Hyjal, Shen'dralas) have no level range in ForeverDB. Theirs comes from
     /// the quests that start there: the 10th to the 90th percentile of their levels, the rule that comes closest to the
