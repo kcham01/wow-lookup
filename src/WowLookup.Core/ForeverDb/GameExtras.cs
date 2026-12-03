@@ -179,6 +179,8 @@ internal sealed class VerifiedData
         public string? Ends { get; init; }
         /// <summary>Starts and ends come from Wowhead Forever or players, not Classic data.</summary>
         public bool StartsFromForever { get; init; }
+        /// <summary>The zone or dungeon the quest log files it under.</summary>
+        public string? ZoneName { get; init; }
     }
 
     public sealed class Npc
@@ -230,7 +232,7 @@ internal sealed class VerifiedData
                         data.Quests[id] = new Quest
                         {
                             Name = S("n"), Seen = I("seen") == 1, Level = I("tl") > 0 ? I("tl") : I("l"), RequiredLevel = I("r"), Xp = I("xp"),
-                            Races = j.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt64(out var races) ? races : 0, Starts = L("s"), Ends = L("e"), StartsFromForever = I("sf") == 1,
+                            Races = j.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt64(out var races) ? races : 0, Starts = L("s"), Ends = L("e"), StartsFromForever = I("sf") == 1, ZoneName = S("z"),
                         };
                         break;
                     case "n":

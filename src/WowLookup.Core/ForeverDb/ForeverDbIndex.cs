@@ -197,6 +197,7 @@ internal sealed partial class ForeverDbIndex
         IndexQuests();
         IndexQuestGuide();
         FixQuestSides();
+        PlaceQuestsByGiver();
         FillZoneLevels();
         IndexSpells();
         IndexVendors();

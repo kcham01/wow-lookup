@@ -2,6 +2,17 @@
 
 Every check run against the app's data, what it found and what was done. Newest first.
 
+## 3 Dec 2026 (later): which zone every quest is on
+
+Each quest's zone in the app against the zone its quest log names (QuestieDB, with the client's area names):
+2,683 agree; 997 differ by design (the app files a quest where you pick it up, the quest log files Zul'Gurub's
+under Zul'Gurub and Northshire's under Northshire Valley). 436 quests had no zone and showed on no zone page,
+among them every "An Earnest Proposition", 8 of Mount Hyjal's and 8 of Azshara's new quests:
+
+- 188 now sit in the zone where their giver stands (ForeverDB's spot, else Forever's spawn data)
+- 31 in the zone their quest log names, 45 on their dungeon's page (Uldaman's Platinum Discs, Razorfen Kraul's)
+- 211 left without a zone, rightly: Craftsman's Writs (started from an item in your bags), Deeprun Tram quests
+
 ## 3 Dec 2026 (later): Wowhead Forever by hand, the missing quests, every item
 
 ### Wowhead Forever, read in the browser

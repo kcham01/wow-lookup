@@ -106,6 +106,58 @@ internal sealed partial class ForeverDbIndex
     }
 
     /// <summary>
+    /// Quests ForeverDB's by-map tables leave out (436, among them every "An Earnest Proposition" and most of Mount
+    /// Hyjal's and Azshara's new ones) showed on no zone page. They go where their giver stands, from ForeverDB's spot
+    /// or else Forever's spawn data. A quest started by an item stays off zone pages: the item says where it drops.
+    /// </summary>
+    private void PlaceQuestsByGiver()
+    {
+        var placed = 0;
+        foreach (var q in Quests.Values)
+        {
+            if (q.Map is not null || string.IsNullOrWhiteSpace(q.Starts)) continue;
+            foreach (var token in q.Starts.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (token.Length < 2 || !int.TryParse(token[1..], out var giver)) continue;
+                var kind = token[0] switch { 'n' => EntityKind.Npc, 'o' => EntityKind.Object, _ => (EntityKind?)null };
+                if (kind is null) continue;
+                var spots = kind == EntityKind.Npc ? NpcSpots.GetValueOrDefault(giver) : ObjectSpots.GetValueOrDefault(giver);
+                int? map = spots is { Count: > 0 } ? spots[0].Spot.Map : null;
+                if (map is null && SpawnPoints(kind.Value, giver) is { Count: > 0 } points) map = points.OrderByDescending(kv => kv.Value.Count).First().Key;
+                if (map is not int m || ZoneName(m) is not { } zone) continue;
+                q.Map = m;
+                q.ZoneName ??= zone;
+                QuestsByMap.GetOrAdd(m).Add(q.Id);
+                placed++;
+                break;
+            }
+        }
+        // The rest (started by an item, or given inside a dungeon by someone with no known spot) go under the zone or
+        // dungeon their quest log names (QuestieDB, with the client's area names).
+        int byLog = 0, toDungeons = 0;
+        var instancesByName = Instances.Values.GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        foreach (var q in Quests.Values)
+        {
+            if (q.Map is not null || !Verified.Quests.TryGetValue(q.Id, out var v) || v.ZoneName is not { Length: > 0 } logZone) continue;
+            if (Zones.FirstOrDefault(z => string.Equals(z.Name, logZone, StringComparison.OrdinalIgnoreCase)) is { Id: > 0 } zone)
+            {
+                q.Map = zone.Id;
+                q.ZoneName ??= zone.Name;
+                QuestsByMap.GetOrAdd(zone.Id).Add(q.Id);
+                byLog++;
+            }
+            else if (instancesByName.TryGetValue(logZone, out var inst) || instancesByName.TryGetValue("The " + logZone, out inst))
+            {
+                if (!inst.Quests.Contains(q.Id)) { inst.Quests.Add(q.Id); toDungeons++; }
+                q.ZoneName ??= inst.ZoneName;
+            }
+        }
+        if (placed + byLog + toDungeons > 0)
+            Checks.Add($"Quests that were on no zone page: {placed} now in the zone where their giver stands, {byLog} in the zone " +
+                       $"their quest log names, {toDungeons} on their dungeon's page.");
+    }
+
+    /// <summary>
     /// Forever's new zones (Riverglades, Mount Hyjal, Shen'dralas) have no level range in ForeverDB. Theirs comes from
     /// the quests that start there: the 10th to the 90th percentile of their levels, the rule that comes closest to the
     /// ranges ForeverDB gives the other zones (checked against all 47 by hand). Cities keep none.

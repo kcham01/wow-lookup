@@ -5,7 +5,7 @@
   have completed in Forever (with the level they had), NPC levels, ranks, health and titles, quest item droppers.
   DonData (github.com/WoW-Forever-Addons/dondata): dungeon entrances checked by hand in the game.
 
-Usage: python3 tools/build_verified.py <QuestieDB checkout> <dondata checkout>
+Usage: python3 tools/build_verified.py <QuestieDB checkout> <dondata checkout> [<Forever AreaTable csv>]
 Lines:  q <id> {json}   n <id> {json}   e <dungeon name> [[uiMap,x,y],...]   i <item> [npc,...]
 """
 import sys, os, re, json, gzip
@@ -19,6 +19,11 @@ traced = {int(a): (int(b), int(c)) for a, b, c in re.findall(r'QuestXP\.db\[(\d+
           open(qdb_root + 'support/Forever/QuestXP/xpDB-traces.lua').read())}
 def ids(group, i):
     return [x for x in (group[i] if group and len(group) > i and group[i] else []) if isinstance(x, int)]
+area_names = {}
+if len(sys.argv) > 3:
+    import csv
+    for row in csv.DictReader(open(sys.argv[3], encoding='utf-8')):
+        area_names[int(row['ID'])] = row.get('AreaName_lang') or row.get('ZoneName') or ''
 out = []
 for qid, q in sorted(quests.items()):
     fv = q.get('_forever', {})
@@ -34,6 +39,8 @@ for qid, q in sorted(quests.items()):
     if s: d['s'] = s
     if e: d['e'] = e
     if 'startedBy' in fv or 'finishedBy' in fv: d['sf'] = 1
+    zs = q.get('zoneOrSort')
+    if isinstance(zs, int) and zs > 0 and area_names.get(zs): d['z'] = area_names[zs]   # the quest log's zone
     if d: out.append('q\t%d\t%s' % (qid, json.dumps(d, separators=(',', ':'), ensure_ascii=False)))
 RANKS = {'npcRanks.NORMAL': 0, 'npcRanks.ELITE': 1, 'npcRanks.RARE_ELITE': 2, 'npcRanks.BOSS': 3, 'npcRanks.RARE': 4}
 for nid, n in sorted(npcs.items()):
