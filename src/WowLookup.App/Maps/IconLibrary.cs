@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WowLookup.Core;
 
@@ -172,20 +173,74 @@ public sealed class IconLibrary
     {
         try
         {
+            var portrait = Path.GetFileName(path).StartsWith("creature-display-", StringComparison.Ordinal);
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
             // Portraits are big renders; they're only ever shown small.
-            if (Path.GetFileName(path).StartsWith("creature-display-", StringComparison.Ordinal)) image.DecodePixelWidth = 128;
+            if (portrait) image.DecodePixelWidth = 256;
             image.UriSource = new Uri(path);
             image.EndInit();
             image.Freeze();
-            return image;
+            return portrait ? FramePortrait(image) : image;
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
         {
             try { File.Delete(path); } catch (IOException) { }
             return null;
+        }
+    }
+
+    /// <summary>
+    /// A creature render is the whole model, small, in the middle of a plain backdrop. Shown in a 40px square that
+    /// leaves a speck, so the portrait is cut to the creature: the box of pixels that differ from the backdrop (read
+    /// from the corners), squared. A tall creature (a person) is cut from the top, so the square shows the head and
+    /// shoulders the way the game's unit frames do; a wide one (a wolf) keeps the whole body.
+    /// </summary>
+    internal static BitmapSource FramePortrait(BitmapSource image)
+    {
+        try
+        {
+            var src = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+            int w = src.PixelWidth, h = src.PixelHeight, stride = w * 4;
+            if (w < 16 || h < 16) return image;
+            var px = new byte[stride * h];
+            src.CopyPixels(px, stride, 0);
+            int Bg(int x, int y, int c) => px[y * stride + x * 4 + c];
+            var corners = new[] { (1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2) };
+            var bg = new int[3];
+            for (var c = 0; c < 3; c++) bg[c] = (int)corners.Average(p => Bg(p.Item1, p.Item2, c));
+            int left = w, right = -1, top = h, bottom = -1;
+            for (var y = 0; y < h; y++)
+            {
+                var row = y * stride;
+                for (var x = 0; x < w; x++)
+                {
+                    var i = row + x * 4;
+                    var d = Math.Abs(px[i] - bg[0]) + Math.Abs(px[i + 1] - bg[1]) + Math.Abs(px[i + 2] - bg[2]);
+                    if (d < 40) continue;
+                    if (x < left) left = x;
+                    if (x > right) right = x;
+                    if (y < top) top = y;
+                    if (y > bottom) bottom = y;
+                }
+            }
+            if (right < 0) return image;
+            int bw = right - left + 1, bh = bottom - top + 1;
+            if (bw * bh > w * h * 0.8) return image;   // already fills the picture
+            var tall = bh > bw * 1.3;
+            var side = (int)Math.Ceiling(Math.Max(bw, tall ? bw * 1.15 : bh) * 1.12);
+            side = Math.Min(Math.Max(side, 24), Math.Min(w, h));
+            var cx = left + bw / 2;
+            var sx = Math.Clamp(cx - side / 2, 0, w - side);
+            var sy = tall ? Math.Clamp(top - side / 16, 0, h - side) : Math.Clamp(top + bh / 2 - side / 2, 0, h - side);
+            var crop = new CroppedBitmap(image, new System.Windows.Int32Rect(sx, sy, side, side));
+            crop.Freeze();
+            return crop;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return image;
         }
     }
 
