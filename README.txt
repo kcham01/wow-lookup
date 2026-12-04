@@ -1,0 +1,1 @@
+Screenshots of ccea660b0406e361a6d3736c96718a3166d618e6 (redesign)
