@@ -147,3 +147,21 @@ All 28 dungeons DonData covers now use its entrances. Its dungeon levels match t
 - Items: 1,614 app items QuestieDB doesn't have, 128 names differ (Forever renamed "Gypsy" gear to "Nomad"; the
   app's client names are kept). Not yet checked one by one.
 - Zones, every boss and its loot, every map image.
+
+## 2026-12-04 — Step 2 pages, hand-checked on one Tirisfal story
+
+Checked A New Plague (367), Decrepit Darkhound (1547), Darkhound Blood (2858), Tirisfal Glades, Tirisfal Pumpkin (375) and Sinister Strike (1757) against outside sources.
+
+- **Rare spawns.** Lost Soul (1531) and Tormented Spirit (1533) looked like ordinary mobs, but both QuestieDB and CMaNGOS creature_template say rank 4 (rare). The list is right.
+- **Creature type.** CMaNGOS says Decrepit Darkhound is type 3, Demon. wowclassicdb.com (TBC and WotLK Classic) agrees; retail Warcraft Wiki says Beast, which is the later change. The type isn't on NPC pages yet (planned for Step 4; source: CMaNGOS creature_template.CreatureType).
+- **Quest XP.** 619 quests have both a ForeverDB XP value and a Questie trace at the same level. 335 agree; 284 differ by 1–6% (367: 550 vs 540). ForeverDB records the number the game's quest window shows (QuestCapture: GetRewardXP), so the page keeps it.
+- **Zone level.** Tirisfal's 4–11 is ForeverDB's own range (Atlas zones table), not worked out by the app. The client's AreaTable has no ContentTuning for it, so there is nothing to check it against here. Left as is.
+- **Drops.** Darkhound Blood's 4 droppers match Warcraft Wiki's "Objective of" for Cursed Darkhound.
+- **Portraits.** Bayne (10356, display 7892) has no render on either Blizzard host; the app shows its letter fallback.
+- **Spell text.** ForeverDB's Spells.lua has only level, name, rank and spell id. There is no tooltip text anywhere in the bundled data.
+
+Found and still to fix (Step 4):
+- An item's subtitle can name the other faction's quest: Minor Troll's Blood Elixir says "From the quest Catching Wind" (an Alliance quest), while its summary names A New Plague.
+- NPC and object pages list quest items twice ("Drops" and "Drops quest items"), sometimes with two different rates.
+- Linear quest chains are indented as if they branched (368 → 369 → 492).
+- Side lists (rare spawns, dungeons) don't show icons or portraits.
