@@ -23,6 +23,16 @@ public sealed class ForeverDbImporterTests : IDisposable
             zones={{1429,"Elwynn Forest",23440,21104,2,10,"A",0,"Bosque de Elwynn"},{1411,"Durotar",1,1,1,10,"H",0,""},{1453,"Stormwind City",1,1,0,0,"A",0,""}}}
             """);
 
+        Write("SpecialQuests", """
+            local _, ns = ...
+            ns.specialQuests = { v = 1, chains = {
+              { key = "k", name = "Test chain", seen = true, steps = {
+                { q = 92479, t = "Read the letter in your bags.", seen = true },
+                { q = 7, t = "Known only from Season of Discovery.", seen = false },
+              } },
+            } }
+            """);
+
         Write("Battlegrounds", """
             ns.battlegrounds={[2997]={"Darkspear Islands",2524,"Capture points and a flag","First team to 2000 points",0,"blizzard",{}}}
             """);
@@ -274,6 +284,17 @@ public sealed class ForeverDbImporterTests : IDisposable
         Assert.Equal("Level 51 · Alliance", Find(result, EntityKind.Quest, 614).Subtitle);
         Assert.Equal("Level 30 · Durotar · Horde", Find(result, EntityKind.Quest, 2).Subtitle);
         Assert.Equal("Level 2 · Elwynn Forest · Alliance · New in Forever", Find(result, EntityKind.Quest, 91741).Subtitle);   // only Alliance races can take it
+    }
+
+    [Fact]
+    public void Quest_advice_comes_from_its_sources_and_names_them()
+    {
+        var result = Import();
+        var advice = Page(result, EntityKind.Quest, 92479).Sections.Single(s => s.Title == "Advice");
+        var row = Assert.Single(advice.Rows, r => r.Text == "Read the letter in your bags.");
+        Assert.Equal("ForeverDB", row.Sub);
+        // A step known only from Season of Discovery isn't advice for Forever.
+        Assert.DoesNotContain(Page(result, EntityKind.Quest, 7).Sections.SelectMany(s => s.Rows), r => r.Text.Contains("Season of Discovery"));
     }
 
     [Fact]
