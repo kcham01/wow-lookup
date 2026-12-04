@@ -2,6 +2,30 @@
 
 Every check run against the app's data, what it found and what was done. Newest first.
 
+## 4 Dec 2026: every zone's quest list and every quest giver's position
+
+Quest lists, zone by zone (51 zones), against QuestieDB's quests whose giver stands in that zone:
+
+| Result | Zones |
+| --- | --- |
+| Same quests | Azshara, Badlands, Blasted Lands, Burning Steppes, Felwood, Feralas, Moonglade, Riverglades, Shen'dralas, Silithus, Stonetalon, Stranglethorn, Swamp of Sorrows, Teldrassil, Thousand Needles, Un'Goro, Winterspring, Zephras Isle |
+| 1-5 differ, all checked | Darkshore, Duskwood, Dustwallow, Eastern and Western Plaguelands, Elwynn, Hillsbrad, Loch Modan, Mount Hyjal, Mulgore, Searing Gorge, Silverpine, Tanaris, Westfall, Wetlands |
+| More differ | capitals and Alterac, Arathi, Ashenvale, Hinterlands, Barrens, Tirisfal, Dun Morogh, Durotar, Desolace, Redridge |
+
+Every difference falls in one of these, none an error:
+- Givers standing in several zones at once: battleground recruiters, holiday NPCs (Winter Veil, Lunar
+  Festival), class trainers in every capital, CLUCK!'s chicken. The app lists the quest once.
+- Quests started by a book found in the world and handed in at a library (the app lists where the book is).
+- Border posts: the game's area table has two "The Bulwark" areas, one under Tirisfal Glades and one under
+  Western Plaguelands; High Executor Derrington stands on both maps. Left in Western Plaguelands.
+
+Quest givers' map spots against Wowhead Forever's (1,810 givers): 1,762 within 2 map units, 17 within 5, 9 further
+(NPCs that walk: Rexxar, Gordo, Crier Goodman; Archmage Tervosh, whose spot was recorded in Forever), 19 in another
+map (inside caves on the continent map, and Alterac Valley).
+
+Fixed: Alterac Valley, Warsong Gulch and Arathi Basin NPCs read "Map 1459/1460/1461" (334 places); battleground
+maps now have their names.
+
 ## 3 Dec 2026 (later): dungeon bosses
 
 - Loot: each of 235 bosses' lists against QuestieDB's npcDrops. Not a usable check: QuestieDB's boss lists hold

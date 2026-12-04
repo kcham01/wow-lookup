@@ -98,11 +98,16 @@ internal sealed partial class ForeverDbIndex
             }
         }
 
-        // A battleground isn't a zone to quest in.
+        // A battleground isn't a zone to quest in, but its map still has a name (Alterac Valley's quartermasters
+        // read "Map 1459" without it).
         if (Table("battlegrounds") is { } bgs)
             foreach (var (_, value) in bgs.IntegerEntries())
-                if (value is LuaTable bg && bg.Long(2L) is long map && Zones.RemoveAll(z => z.Id == (int)map) > 0)
+            {
+                if (value is not LuaTable bg || bg.Long(2L) is not long map || map <= 0) continue;
+                if (bg.String(1L) is { Length: > 0 } bgName) ZoneNames.TryAdd((int)map, bgName);
+                if (Zones.RemoveAll(z => z.Id == (int)map) > 0)
                     Checks.Add($"Left \"{bg.String(1L)}\" out of the zone list: it's a battleground.");
+            }
     }
 
     /// <summary>
