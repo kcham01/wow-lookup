@@ -223,6 +223,31 @@ internal sealed partial class ForeverDbIndex
     }
 
     internal readonly VerifiedData Verified = VerifiedData.Instance;
+
+    /// <summary>
+    /// Advice per quest, written by people: ForeverDB's notes on special quests (only steps players have seen in
+    /// Forever), then All The Things', RestedXP's and DonData's (bundled, see tools/build_advice.py).
+    /// </summary>
+    public Dictionary<int, List<(string Text, string Source)>> QuestAdvice { get; } = new();
+
+    private void IndexAdvice()
+    {
+        if (Table("specialQuests")?["chains"] is LuaTable chains)
+            foreach (var (_, chainValue) in chains.IntegerEntries())
+            {
+                if (chainValue is not LuaTable chain || chain["steps"] is not LuaTable steps) continue;
+                foreach (var (_, stepValue) in steps.IntegerEntries())
+                {
+                    if (stepValue is not LuaTable step || step.Long("q") is not long q || step.String("t") is not { Length: > 0 } text) continue;
+                    // "seen = false": known only from Season of Discovery, may differ in Forever.
+                    if (step["seen"] is false || (step["seen"] is null && chain["seen"] is false)) continue;
+                    QuestAdvice.GetOrAdd((int)q).Add((text, "ForeverDB"));
+                }
+            }
+        foreach (var (q, list) in AdviceData.Instance.Quests)
+            foreach (var a in list)
+                if (!QuestAdvice.GetOrAdd(q).Any(have => have.Text == a.Text)) QuestAdvice[q].Add(a);
+    }
     private int NamesFromVerified, GoneButSeen;
 
     /// <summary>

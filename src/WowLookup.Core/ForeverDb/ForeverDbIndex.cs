@@ -204,6 +204,7 @@ internal sealed partial class ForeverDbIndex
         IndexDropSources();
         NameUnnamedNpcs();
         LinkBossesToNpcs();
+        IndexAdvice();
         IndexTrainers();
         IndexAuctionHouse();
         ClassifyRecipes();

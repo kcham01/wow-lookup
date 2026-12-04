@@ -21,6 +21,8 @@
     <EmbeddedResource Include="Data\Spawns.tsv.gz" LogicalName="WowLookup.Core.Spawns.tsv.gz" />
     <EmbeddedResource Include="Data\Tooltips.tsv.gz" LogicalName="WowLookup.Core.Tooltips.tsv.gz" />
     <EmbeddedResource Include="Data\Verified.tsv.gz" LogicalName="WowLookup.Core.Verified.tsv.gz" />
+    <EmbeddedResource Include="Data\Advice.tsv.gz" LogicalName="WowLookup.Core.Advice.tsv.gz" />
+    <EmbeddedResource Include="Data\Portraits.tsv.gz" LogicalName="WowLookup.Core.Portraits.tsv.gz" />
   </ItemGroup>
 
 </Project>

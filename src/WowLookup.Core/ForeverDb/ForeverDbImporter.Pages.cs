@@ -75,6 +75,7 @@ public static partial class ForeverDbImporter
                     break;
                 case EntityKind.Npc:
                     row.Side = ForeverDbIndex.NpcSide(id);
+                    row.Icon = PortraitData.IconFor(id);
                     break;
                 case EntityKind.Spell:
                     row.Icon = SpellIcon(X, id);
@@ -647,6 +648,12 @@ public static partial class ForeverDbImporter
     {
         var x = c.X;
         var page = NewPage(r);
+        // A small portrait of the NPC's model, as the game's target frame shows it.
+        if (PortraitData.IconFor(r.Id) is { } portrait)
+        {
+            page.Icon = portrait;
+            page.ShowIcon = true;
+        }
         x.Verified.Npcs.TryGetValue(r.Id, out var known);
         if (known is { MinLevel: > 0 })
         {
@@ -952,6 +959,15 @@ public static partial class ForeverDbImporter
         if (q.ObjectivesSource is { } objectivesSource && Objectives(q.Objectives).Any())
             steps.Aside = objectivesSource;
         page.Sections.Add(steps);
+
+        // Advice written by people who did the quest, each with its source. None is made up here.
+        if (x.QuestAdvice.TryGetValue(r.Id, out var advice) && advice.Count > 0)
+        {
+            var section = new PageSection { Title = "Advice", Kind = SectionKind.Advice };
+            foreach (var (text, source) in advice)
+                section.Rows.Add(new PageRow { Text = text, Sub = AdviceData.SourceName(source) });
+            page.Sections.Add(section);
+        }
 
         if (guide?.Text is { Length: > 0 } story)
             page.Sections.Add(new PageSection { Title = "Quest text", Note = story, Aside = GuideSource(guide.TextFrom) });

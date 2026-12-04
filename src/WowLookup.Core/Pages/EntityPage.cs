@@ -197,6 +197,9 @@ public enum SectionKind
     /// <summary>One tab per entry in <see cref="PageSection.Tabs"/> (a dungeon's bosses).</summary>
     Tabs,
 
+    /// <summary>Notes people wrote about doing a quest, each row naming its source in <see cref="PageRow.Sub"/>.</summary>
+    Advice,
+
     /// <summary>Short words side by side, e.g. the classes that can use an item.</summary>
     Chips,
 

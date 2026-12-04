@@ -24,6 +24,16 @@ public sealed class IconLibrary
         "https://render-classic-us.worldofwarcraft.com/icons/56/{0}.jpg",
     };
 
+    /// <summary>
+    /// NPC portraits ("creature-display-384"): Blizzard's renders of the model, Classic's first, then retail's,
+    /// which can show a newer model for the same id.
+    /// </summary>
+    private static readonly string[] PortraitSources =
+    {
+        "https://render-classic-us.worldofwarcraft.com/npcs/zoom/{0}.jpg",
+        "https://render-us.worldofwarcraft.com/npcs/zoom/{0}.jpg",
+    };
+
     private const string LookupUrl = "https://nether.wowhead.com/forever/tooltip/{0}/{1}";
 
     private readonly SemaphoreSlim _downloads = new(6);
@@ -128,7 +138,7 @@ public sealed class IconLibrary
         await _downloads.WaitAsync().ConfigureAwait(false);
         try
         {
-            foreach (var source in Sources)
+            foreach (var source in name.StartsWith("creature-display-", StringComparison.Ordinal) ? PortraitSources : Sources)
             {
                 try
                 {
@@ -165,6 +175,8 @@ public sealed class IconLibrary
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
+            // Portraits are big renders; they're only ever shown small.
+            if (Path.GetFileName(path).StartsWith("creature-display-", StringComparison.Ordinal)) image.DecodePixelWidth = 128;
             image.UriSource = new Uri(path);
             image.EndInit();
             image.Freeze();

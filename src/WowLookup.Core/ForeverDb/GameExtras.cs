@@ -253,3 +253,90 @@ internal sealed class VerifiedData
         return data;
     }
 }
+
+/// <summary>
+/// Advice for quests written by people (tools/build_advice.py): All The Things' notes, RestedXP's guide warnings and
+/// DonData's hints. ForeverDB's own notes on special quests come from the addon when it's imported.
+/// </summary>
+internal sealed class AdviceData
+{
+    private const string ResourceName = "WowLookup.Core.Advice.tsv.gz";
+
+    private static readonly Lazy<AdviceData> Shared = new(Load);
+
+    public static AdviceData Instance => Shared.Value;
+
+    /// <summary>Each quest's advice in the order its sources give it, with who wrote it.</summary>
+    public Dictionary<int, List<(string Text, string Source)>> Quests { get; } = new();
+
+    /// <summary>The source names as the quest page shows them.</summary>
+    public static string SourceName(string code) => code switch
+    {
+        "ATT" => "All The Things",
+        "RestedXP" => "RestedXP guides",
+        "DonData" => "DonData",
+        "ForeverDB" => "ForeverDB",
+        _ => code,
+    };
+
+    private static AdviceData Load()
+    {
+        var data = new AdviceData();
+        using var stream = typeof(AdviceData).Assembly.GetManifestResourceStream(ResourceName);
+        if (stream is null) return data;
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            var tab = line.IndexOf('\t');
+            if (tab <= 0 || !int.TryParse(line.AsSpan(0, tab), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) continue;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(line[(tab + 1)..]);
+                var list = new List<(string, string)>();
+                foreach (var a in doc.RootElement.EnumerateArray())
+                    if (a.TryGetProperty("t", out var t) && t.GetString() is { Length: > 0 } text)
+                        list.Add((text, a.TryGetProperty("s", out var s) ? s.GetString() ?? string.Empty : string.Empty));
+                if (list.Count > 0) data.Quests[id] = list;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+        return data;
+    }
+}
+
+/// <summary>
+/// Each NPC's model for its portrait (tools/build_portraits.py, from CMaNGOS's Classic database). The portrait's
+/// "icon" name is "creature-display-&lt;model&gt;": the app downloads Blizzard's render of that model once and keeps it.
+/// </summary>
+internal sealed class PortraitData
+{
+    private const string ResourceName = "WowLookup.Core.Portraits.tsv.gz";
+
+    private static readonly Lazy<PortraitData> Shared = new(Load);
+
+    public static PortraitData Instance => Shared.Value;
+
+    public Dictionary<int, int> Models { get; } = new();
+
+    public static string? IconFor(int npc) => Instance.Models.TryGetValue(npc, out var model) ? $"creature-display-{model}" : null;
+
+    private static PortraitData Load()
+    {
+        var data = new PortraitData();
+        using var stream = typeof(PortraitData).Assembly.GetManifestResourceStream(ResourceName);
+        if (stream is null) return data;
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            var tab = line.IndexOf('\t');
+            if (tab > 0 && int.TryParse(line.AsSpan(0, tab), NumberStyles.Integer, CultureInfo.InvariantCulture, out var npc)
+                && int.TryParse(line.AsSpan(tab + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var model))
+                data.Models[npc] = model;
+        }
+        return data;
+    }
+}

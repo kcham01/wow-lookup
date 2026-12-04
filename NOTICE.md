@@ -23,3 +23,13 @@ ForeverDB in turn builds on QuestieDB (GPL-3.0), CMaNGOS classic-db (GPL-3.0), D
 `src/WowLookup.Core/Data/Tooltips.tsv.gz` holds what an item's tooltip says beyond its stats (binding, effects, flavour text, set, sell price, weapon damage): **gBlaku/wow-forever-kb**'s export of the Forever client's ItemSparse table, with effect texts completed from the client's ItemEffect tables (via AllTheThings) and Wowhead's Classic spell tooltips (via **gunba/wow-forever-sim**). Stats come from ForeverDB. `tools/build_tooltips.py` rebuilds it.
 
 World of Warcraft, WoW Forever and their names are trademarks of Blizzard Entertainment, Inc. This project is not affiliated with or endorsed by Blizzard Entertainment or ForeverDB.net.
+
+## Quest advice, NPC portraits and checked facts
+
+- `Data/Advice.tsv.gz` (tools/build_advice.py): notes from All The Things' database (github.com/ATTWoWAddon/AllTheThings),
+  RestedXP's guides (github.com/RestedXP/RXPGuides and the Forever fork GiovaniMurakami/RXPGuides-Forever) and DonData
+  (github.com/WoW-Forever-Addons/dondata). Each note is shown with its source.
+- `Data/Portraits.tsv.gz` (tools/build_portraits.py): NPC models from CMaNGOS's Classic database
+  (github.com/cmangos/classic-db). The pictures are Blizzard's renders, downloaded by the app when first shown.
+- `Data/Verified.tsv.gz` (tools/build_verified.py): QuestieDB's Forever data (github.com/Questie/QuestieDB) and DonData's
+  dungeon entrances.
