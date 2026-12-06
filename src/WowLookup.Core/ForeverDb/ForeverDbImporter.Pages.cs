@@ -1408,6 +1408,15 @@ public static partial class ForeverDbImporter
             (best >= 0 ? byHub[best] : elsewhere).Add((id, start));
         }
 
+        // ForeverDB names a hub with no subzone after the zone and its spot ("Elwynn Forest (76, 72)"); it reads
+        // better as the person most of its quests come from ("Guard Thomas").
+        for (var i = 0; i < hubs.Count; i++)
+        {
+            if (!hubs[i].Name.StartsWith(r.Name + " (", StringComparison.Ordinal)) continue;
+            var who = byHub[i].Where(e => giverNames.TryGetValue(e.Quest, out var n) && !n.StartsWith("NPC ", StringComparison.Ordinal)).GroupBy(e => giverNames[e.Quest]).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+            if (who is not null) hubs[i] = hubs[i] with { Name = who };
+        }
+
         // Summary: how many quests, where most start, and the dungeons here; it reads differently for each faction
         // when they don't see the same quests.
         var instances = x.Instances.Values.Where(i => string.Equals(i.ZoneName, r.Name, StringComparison.OrdinalIgnoreCase)).OrderBy(i => i.LevelLo).ToList();
