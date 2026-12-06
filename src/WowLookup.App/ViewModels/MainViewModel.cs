@@ -5,7 +5,6 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using WowLookup.App.Maps;
 using WowLookup.Core;
-using WowLookup.Core.ForeverDb;
 using WowLookup.Core.Pages;
 
 namespace WowLookup.App.ViewModels;
@@ -65,6 +64,7 @@ public sealed class MainViewModel : ObservableObject
         Images = new MapImages(_maps);
         Icons = new IconLibrary(Path.Combine(AppPaths.DataFolder, "Icons"));
         Map = new MapPanelViewModel(Images);
+        HomeIcons = new HomeIconsVm(Icons);
         Settings = AppSettings.Load();
         Services = new PageServices { Maps = Images, Icons = Icons, Settings = Settings, LoadPage = link => _database.GetPage(link.Kind, link.Id) };
         ShowOnMapCommand = new RelayCommand<RowVm>(row =>
@@ -77,8 +77,7 @@ public sealed class MainViewModel : ObservableObject
         });
         SetFactionCommand = new RelayCommand<string>(f => Faction = f ?? Faction);
         ClassChoices = new[] { new ClassChoiceVm(0, "All classes", null, Icons) }
-            .Concat(ItemTypes.Classes.Select((c, i) => (Id: i + 1, c.Token, c.Name)).Where(c => c.Token.Length > 0)
-                .Select(c => new ClassChoiceVm(c.Id, c.Name, "classicon_" + c.Token.ToLowerInvariant(), Icons)))
+            .Concat(GameClasses.Select(c => new ClassChoiceVm(c.Id, c.Name, "classicon_" + c.Name.ToLowerInvariant(), Icons)))
             .ToList();
         PickClassCommand = new RelayCommand<ClassChoiceVm>(c => { if (c is not null) SelectedClass = c; IsClassPickerOpen = false; });
         _selectedClass = ClassChoices.FirstOrDefault(c => c.Id == Settings.ClassId) ?? ClassChoices[0];
@@ -93,6 +92,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The game's icons, shared by every page.</summary>
     public IconLibrary Icons { get; }
+
+    /// <summary>The pictures on the home page's cards.</summary>
+    public HomeIconsVm HomeIcons { get; }
 
     /// <summary>Open the page's map large; the parameter names a group (a hub) to zoom to.</summary>
     public RelayCommand<string> ShowPageMapCommand { get; }
@@ -120,6 +122,12 @@ public sealed class MainViewModel : ObservableObject
             if (HasQuery) _ = RunSearchAsync(_searchText);
         }
     }
+
+    /// <summary>The classes, by the game's class id (its bit in a class mask is 1 &lt;&lt; (id - 1)).</summary>
+    private static readonly (int Id, string Name)[] GameClasses =
+    {
+        (1, "Warrior"), (2, "Paladin"), (3, "Hunter"), (4, "Rogue"), (5, "Priest"), (7, "Shaman"), (8, "Mage"), (9, "Warlock"), (11, "Druid"),
+    };
 
     /// <summary>"All classes" and each class, for the switch beside the faction.</summary>
     public IReadOnlyList<ClassChoiceVm> ClassChoices { get; }
