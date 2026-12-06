@@ -340,3 +340,63 @@ internal sealed class PortraitData
         return data;
     }
 }
+
+/// <summary>
+/// Which drops are world drops: items from the Classic game's shared world-drop loot tables rather than a creature's
+/// own loot (tools/build_worlddrops.py, from CMaNGOS's classic-db). A boss page lists them apart, so a boss's own
+/// loot isn't buried under the blues any creature of its level can drop. A creature the database knows is judged by
+/// the tables it rolls; Forever's new ones by the items that are only ever world drops.
+/// </summary>
+internal sealed class WorldDropData
+{
+    private const string ResourceName = "WowLookup.Core.WorldDrops.tsv.gz";
+
+    private static readonly Lazy<WorldDropData> Shared = new(Load);
+
+    public static WorldDropData Instance => Shared.Value;
+
+    private readonly Dictionary<int, int[]> tables = new();
+    private readonly Dictionary<int, int[]> creatureTables = new();
+    private readonly Dictionary<int, HashSet<int>> creatureOwn = new();
+    private readonly Dictionary<int, HashSet<int>> creatureWorld = new();
+    private readonly HashSet<int> onlyWorld = new();
+
+    /// <summary>Is <paramref name="item"/>, dropped by <paramref name="npc"/>, a world drop rather than its own loot?</summary>
+    public bool IsWorldDrop(int npc, int item)
+    {
+        if (!creatureTables.TryGetValue(npc, out var refs)) return onlyWorld.Contains(item);
+        if (!creatureWorld.TryGetValue(npc, out var set))
+        {
+            set = new HashSet<int>(refs.SelectMany(r => tables.GetValueOrDefault(r) ?? Array.Empty<int>()));
+            if (creatureOwn.TryGetValue(npc, out var own)) set.ExceptWith(own);
+            creatureWorld[npc] = set;
+        }
+        return set.Contains(item);
+    }
+
+    private static int[] Ids(string text) =>
+        text.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0).Where(v => v != 0).ToArray();
+
+    private static WorldDropData Load()
+    {
+        var data = new WorldDropData();
+        using var stream = typeof(WorldDropData).Assembly.GetManifestResourceStream(ResourceName);
+        if (stream is null) return data;
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            var f = line.Split('\t');
+            if (f.Length == 2 && f[0] == "w") data.onlyWorld.UnionWith(Ids(f[1]));
+            if (f.Length != 3 || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var key)) continue;
+            switch (f[0])
+            {
+                case "r": data.tables[key] = Ids(f[2]); break;
+                case "c": data.creatureTables[key] = Ids(f[2]); break;
+                case "x": data.creatureOwn[key] = new HashSet<int>(Ids(f[2])); break;
+            }
+        }
+        return data;
+    }
+}

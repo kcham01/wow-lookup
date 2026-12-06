@@ -1630,17 +1630,23 @@ public static partial class ForeverDbImporter
                 var gear = new PageSection { Title = "Gear", Kind = SectionKind.Loot };
                 var recipes = new PageSection { Title = "Recipes", Kind = SectionKind.Loot };
                 var other = new PageSection { Title = "Other drops", Kind = SectionKind.Loot, ShowFirst = 5 };
+                var world = new PageSection
+                {
+                    Title = "World drops", Kind = SectionKind.Loot, ShowFirst = 3,
+                    Note = "Not this boss's own loot: these can drop from many creatures of its level.",
+                };
                 foreach (var d in drops)
                 {
                     var row = c.Row(EntityKind.Item, d.Item, d.Chance > 0 ? Percent(d.Chance) : "chance unknown", d.Source);
                     if (d.Chance > 0) row.Chance = d.Chance;
-                    var target = x.Gear.ContainsKey(d.Item) ? gear
+                    var target = WorldDropData.Instance.IsWorldDrop(npc, d.Item) ? world
+                        : IsGearItem(x, d.Item) ? gear
                         : IsRecipeItem(x, d.Item) ? recipes
                         : other;
                     target.Rows.Add(row);
                 }
                 if (drops.Count == 0) gear.Note = "Loot isn't known yet.";
-                tab.Sections.AddRange(new[] { gear, recipes, other }.Where(s => s.Rows.Count > 0 || s.Note is not null));
+                tab.Sections.AddRange(new[] { gear, recipes, other, world }.Where(s => s.Rows.Count > 0 || (s != world && s.Note is not null)));
                 tabs.Tabs.Add(tab);
             }
             page.Sections.Add(tabs);

@@ -76,6 +76,16 @@ public static partial class ForeverDbImporter
     private static string? RecipePrefix(ForeverDbIndex x, int id) =>
         x.ItemNames.TryGetValue(id, out var name) && name.IndexOf(':') is var colon and > 0 && RecipePrefixes.Contains(name[..colon]) ? name[..colon] : null;
 
+    /// <summary>
+    /// Something you wear or wield: a weapon (class 2) or armor (class 4, rings and trinkets included). ForeverDB's
+    /// gear table only has items players have seen, so the Forever client's and QuestieDB's item classes are asked
+    /// too; without them a raid boss's Classic-only epics were filed under "Other drops".
+    /// </summary>
+    private static bool IsGearItem(ForeverDbIndex x, int id) =>
+        x.Gear.ContainsKey(id)
+        || (GameIcons.Instance.ItemKinds.TryGetValue(id, out var c) ? c.Class is 2 or 4
+            : FallbackNames.Instance.ItemKinds.TryGetValue(id, out var k) && k.Class is 2 or 4);
+
     /// <summary>An item that teaches a recipe (QuestieDB's item class, or the game's "Pattern:" style name for new ones).</summary>
     private static bool IsRecipeItem(ForeverDbIndex x, int id) =>
         GameIcons.Instance.ItemKinds.TryGetValue(id, out var c) ? c.Class == 9

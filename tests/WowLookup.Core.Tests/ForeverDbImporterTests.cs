@@ -287,6 +287,20 @@ public sealed class ForeverDbImporterTests : IDisposable
     }
 
     [Fact]
+    public void World_drops_are_told_apart_from_a_boss_s_own_loot()
+    {
+        var drops = WorldDropData.Instance;
+        // Onyxia (10184) rolls Classic's "Blue NPC Loot & Patterns" table: its blues and plans aren't hers.
+        Assert.True(drops.IsWorldDrop(10184, 1203));    // Aegis of Stormwind
+        Assert.True(drops.IsWorldDrop(10184, 12717));   // Plans: Lionheart Helm
+        Assert.False(drops.IsWorldDrop(10184, 17064));  // Shard of the Scale, her own
+        // A creature the Classic database doesn't know: only items that are never anyone's own loot count.
+        Assert.True(drops.IsWorldDrop(999999, 6382));   // Forest Leather Belt
+        Assert.False(drops.IsWorldDrop(999999, 1203));  // Aegis of Stormwind: some creatures list it as their own
+        Assert.False(drops.IsWorldDrop(999999, 17064));
+    }
+
+    [Fact]
     public void Quest_advice_comes_from_its_sources_and_names_them()
     {
         var result = Import();
