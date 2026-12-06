@@ -75,6 +75,9 @@ public static partial class ForeverDbImporter
             {
                 var row = c.Row(EntityKind.Spell, id, s.Level > 0 ? $"Level {s.Level}" : null);
                 row.Sub = s.Quest is not null ? $"{s.Rank} · from the quest {s.Quest}".TrimStart(' ', '·') : s.Rank.Length > 0 ? s.Rank : null;
+                // Forever's own spells have ids from 1,000,000 up (Classic's stop near 30,000, Season of Discovery's
+                // near 500,000): Shank and Poised for rogues. ForeverDB's class spell list doesn't flag them.
+                if (id >= ForeverSpellIds) row.Badge = "New";
                 section.Rows.Add(row);
             }
             page.Sections.Add(section);
@@ -225,6 +228,9 @@ public static partial class ForeverDbImporter
     };
 
     // ---------------------------------------------------------------- profession pages
+
+    /// <summary>The first spell id Forever gives its own new spells and recipes (First Aid's potions are 1,244,431 on).</summary>
+    private const int ForeverSpellIds = 1_000_000;
 
     private static EntityPage ProfessionPage(PageContext c, EntityRecord r)
     {
