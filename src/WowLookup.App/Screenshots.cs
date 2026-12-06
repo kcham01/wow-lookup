@@ -75,6 +75,17 @@ internal static class Screenshots
                 await WaitForMaps(vm);
                 Save(window, Path.Combine(outFolder, name + ".png"));
                 SaveWhole(window, Path.Combine(outFolder, name + "-full.png"));
+                // What the page shows, as text: each section and its rows, to check against the page's data.
+                if (vm.CurrentPage is { } shown)
+                {
+                    var lines = new List<string> { $"== {name}: {shown.Page.Title}" };
+                    foreach (var section in shown.MainSections.Concat(shown.SideSections))
+                    {
+                        lines.Add($"[{section.Kind}] {section.Section.Title}: {section.Rows.Count} rows, {section.VisibleRows.Count} visible");
+                        lines.AddRange(section.VisibleRows.Select(r => $"    {r.Text} | {r.Sub} | {r.Detail} | {r.Tag}"));
+                    }
+                    File.AppendAllLines(Path.Combine(outFolder, "pages.txt"), lines);
+                }
 
                 // A quest's step on the big map beside the page: the one with creatures' spawns if there is one,
                 // then the same with one creature's line hovered.
