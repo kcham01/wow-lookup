@@ -212,3 +212,15 @@ Open:
   profession page now shares one scale, so the bars line up between Apprentice and Artisan.
 - **Raid opening.** Onyxia's Lair still shows "Opens 9 December" and the Drakefire Amulet requirement, matching
   Blizzard's raid overview (checked 6 Dec; three days to go).
+- **Same-name quests.** Rogues' "The Deathstalkers" is four quests at level 13 in the Undercity (1886, 1898,
+  1899, 1978), each needing the one before, so it now reads "4 parts" and opens the first. Copies for different
+  races (no quest needing another) still read "versions". Zone pages use the same rule.
+- **Gem sacks on Onyxia.** The Blue/Green/Gray/Yellow/Red Sack of Gems show under her *World drops*. In
+  CMaNGOS they sit in reference table 34003, which Azuregos, Kazzak, Nefarian, the four Emerald dragons and
+  Gahz'ranka roll too, so they're shared world-boss loot rather than hers alone. Left as is.
+- **Gap: rogue poisons and Pick Lock.** The Rogue page has no Pick Lock or poisons. ForeverDB's class spell
+  list doesn't include them (they're in the Lockpicking and Poisons skill lines, not the class's own). Not fixed:
+  filling it needs trainer levels and names from another source.
+- **Other-faction pages.** An Alliance quest looked up while set to Horde (The Defias Brotherhood, 65) used to
+  show only its summary, because every step was Alliance-only. It's now shown as the Alliance see it, with a
+  note saying so.
