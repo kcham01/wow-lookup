@@ -54,6 +54,15 @@ internal sealed partial class ForeverDbIndex
 
     public static readonly DateTime RaidsOpen = new(2026, 12, 9);
 
+    /// <summary>"Opens 9 December" until the first raids open (Blizzard: all three unlock on Dec 9), then nothing.</summary>
+    public static string? RaidOpening => DateTime.Today < RaidsOpen ? "Opens 9 December" : null;
+
+    /// <summary>What a raid asks before you can go in (Blizzard's raid overview).</summary>
+    public static readonly Dictionary<int, string> RaidEntry = new()
+    {
+        [249] = "Drakefire Amulet in your bags (it doesn't need to be worn)",
+    };
+
     private void DropNotInstances()
     {
         foreach (var (id, why) in NotInstances)

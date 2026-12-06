@@ -409,6 +409,7 @@ public static partial class ForeverDbImporter
                 {
                     var row = InstanceRow(inst);
                     if (inst.Size > 0) row.Sub += $" · {inst.Size} players";
+                    if (ForeverDbIndex.RaidOpening is { } opensOn) row.Sub += $" · {opensOn}";
                     inForever.Rows.Add(row);
                 }
                 if (inForever.Rows.Count > 0) page.Sections.Add(inForever);

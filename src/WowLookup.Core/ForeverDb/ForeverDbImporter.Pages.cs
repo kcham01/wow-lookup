@@ -1570,6 +1570,8 @@ public static partial class ForeverDbImporter
         if (inst.LevelLo > 0) page.Tags.Add(new PageTag { Text = LevelsTag(inst.LevelLo, inst.LevelHi) });
         if (inst.Size > 0) page.Tags.Add(new PageTag { Text = $"{inst.Size} players" });
         if (inst.Status is not null) page.Tags.Add(new PageTag { Text = inst.Status, Tone = Tone.Warning });
+        var opening = inst.Kind == "raid" && inst.Status is null ? ForeverDbIndex.RaidOpening : null;
+        if (opening is not null) page.Tags.Add(new PageTag { Text = opening, Tone = Tone.Warning });
 
         // The entrance: "name^kind^map^x^y^zone^src^bosses" (the gear finder's instance list)
         var entrance = x.Table("gfInst")?.String((long)r.Id)?.Split('^');
@@ -1646,6 +1648,10 @@ public static partial class ForeverDbImporter
                     target.Rows.Add(row);
                 }
                 if (drops.Count == 0) gear.Note = "Loot isn't known yet.";
+                else if (kills == 0 && inst.Kind == "raid")
+                    tab.Note += inst.Status is not null || opening is not null
+                        ? " · Classic's loot: Blizzard keeps Forever's raid loot hidden until the raid opens"
+                        : " · Classic's loot: nobody has recorded a kill in Forever yet";
                 tab.Sections.AddRange(new[] { gear, recipes, other, world }.Where(s => s.Rows.Count > 0 || (s != world && s.Note is not null)));
                 tabs.Tabs.Add(tab);
             }
@@ -1682,6 +1688,8 @@ public static partial class ForeverDbImporter
         }
 
         page.Facts.Add(new PageFact { Label = "Type", Value = kindName });
+        if (opening is not null) page.Facts.Add(new PageFact { Label = "Opens", Value = ForeverDbIndex.RaidsOpen.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) });
+        if (ForeverDbIndex.RaidEntry.TryGetValue(r.Id, out var entry)) page.Facts.Add(new PageFact { Label = "To enter", Value = entry });
         if (inst.Size > 0) page.Facts.Add(new PageFact { Label = "Group size", Value = $"{inst.Size} players" });
         if (inst.LevelLo > 0) page.Facts.Add(new PageFact { Label = "Levels", Value = LevelRange(inst.LevelLo, inst.LevelHi) });
         if (zoneName is not null) page.Facts.Add(new PageFact { Label = "Zone", Value = zoneName, Link = zoneLink });
