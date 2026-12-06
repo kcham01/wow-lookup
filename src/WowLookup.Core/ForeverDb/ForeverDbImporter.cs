@@ -113,9 +113,22 @@ public static partial class ForeverDbImporter
 
     private static IEnumerable<EntityRecord> BuildItems(ForeverDbIndex x)
     {
+        // The boss each item drops most often from, measured in Forever: ForeverDB's own item line can still carry the
+        // Classic rate (Meteor Shard: "20%, Classic rate" while 31 Forever kills of Arugal give 45.2%).
+        var measured = new Dictionary<int, (string Boss, double Chance)>();
+        foreach (var inst in x.Instances.Values)
+            foreach (var (_, bossName, loot) in inst.Bosses)
+                foreach (var e in ParseLoot(loot))
+                    if (e.Kills > 0 && e.Chance > 0 && (!measured.TryGetValue(e.Item, out var best) || e.Chance > best.Chance))
+                        measured[e.Item] = (bossName, e.Chance);
+
         foreach (var (id, name) in x.ItemNames)
         {
             var subtitle = ItemSubtitle(x.ItemFacts(id), x.Professions);
+            if (measured.TryGetValue(id, out var boss) && ItemFactSet.Parse(x.ItemFacts(id), x.Professions) is { DropSources: < GenericDropSources } dropFacts
+                && dropFacts.DropWithRate is not null)
+                subtitle = (dropFacts.IsNew ? "New in Forever · " : string.Empty) + $"Drops from {boss.Boss} ({Percent(boss.Chance)})"
+                           + (dropFacts.DropSources > 1 ? $" and {(dropFacts.DropSources - 1).ToString("N0", Inv)} more" : string.Empty);
             // A quest item's line names its likeliest dropper and counts the rest, the same as its page.
             var facts = ItemFactSet.Parse(x.ItemFacts(id), x.Professions);
             var droppers = IsQuestItem(x, id) ? QuestDroppers(x, id, facts.DropSources) : new List<ChanceSource>();
