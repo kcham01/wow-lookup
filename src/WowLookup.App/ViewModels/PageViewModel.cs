@@ -74,8 +74,25 @@ public sealed class PageServices
     public required IconLibrary Icons { get; init; }
     public required AppSettings Settings { get; init; }
 
-    /// <summary>"A" or "H".</summary>
-    public string Faction => Settings.Faction;
+    /// <summary>"A" or "H": the switch at the top, unless this page is wholly the other faction's.</summary>
+    public string Faction => FactionOverride ?? Settings.Faction;
+
+    /// <summary>Set for a page that's all about the other faction (an Alliance quest seen as Horde), so it isn't empty.</summary>
+    public string? FactionOverride { get; init; }
+
+    /// <summary>
+    /// The services to show <paramref name="page"/> with: as is, or, when everything on it is for the other faction
+    /// (nothing would be left), as that faction would see it.
+    /// </summary>
+    public PageServices For(EntityPage page)
+    {
+        var mine = Settings.Faction;
+        var rows = page.Sections.SelectMany(s => s.Rows.Concat(s.Tabs?.SelectMany(t => t.Sections).SelectMany(t => t.Rows) ?? Enumerable.Empty<PageRow>())).ToList();
+        var onlyOther = rows.Count > 0 && rows.All(r => r.Side is not null && r.Side != mine);
+        return onlyOther
+            ? new PageServices { Maps = Maps, Icons = Icons, Settings = Settings, LoadPage = LoadPage, FactionOverride = mine == "A" ? "H" : "A" }
+            : this;
+    }
 
     /// <summary>The chosen class's bit in the game's class mask, or 0 when every class is shown.</summary>
     public int ClassMask => Settings.ClassId is > 0 and <= 11 ? 1 << (Settings.ClassId - 1) : 0;
@@ -126,6 +143,13 @@ public sealed class PageViewModel : ObservableObject
         Stats = page.Stats.Select(s => new StatVm(s)).ToList();
         Facts = page.Facts.Where(f => f.Side is null || f.Side == faction).Select(f => new FactVm(f)).ToList();
         Tooltip = page.Tooltip is { Count: > 0 } lines ? new TooltipVm(lines) : null;
+        if (services.FactionOverride is { } side)
+        {
+            var name = side == "A" ? "Alliance" : "Horde";
+            var other = side == "A" ? "Horde" : "Alliance";
+            var what = page.Kind switch { EntityKind.Npc => "NPC", EntityKind.Quest => "quest", _ => page.Kind.ToString().ToLowerInvariant() };
+            FactionNote = $"An {name} {what}, so it's shown as the {name} see it. You're set to {other}.";
+        }
 
         MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
         SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
@@ -215,6 +239,9 @@ public sealed class PageViewModel : ObservableObject
     public bool HasTooltip => Tooltip is not null;
 
     public HeroMapVm? HeroMap { get; }
+
+    /// <summary>Said when the page is the other faction's and is shown as they see it.</summary>
+    public string FactionNote { get; } = string.Empty;
     public bool HasHeroMap => HeroMap is not null;
     public IReadOnlyList<FactVm> Facts { get; }
     public bool HasFacts => Facts.Count > 0;

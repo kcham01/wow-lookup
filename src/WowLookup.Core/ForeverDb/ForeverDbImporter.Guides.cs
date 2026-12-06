@@ -89,10 +89,18 @@ public static partial class ForeverDbImporter
         if (quests.Count > 0)
         {
             var section = new PageSection { Title = "Class quests", Aside = Plural(quests.Count, "quest"), ShowFirst = 10 };
-            foreach (var q in quests)
+            // Quests with one name, level and place are one row: parts of a chain ("The Deathstalkers", four in a
+            // row, each needing the one before) read "4 parts" and open the first; copies for different races
+            // read "2 versions".
+            foreach (var copies in quests.GroupBy(q => (q.Title, q.Level, q.ZoneName, q.Side)))
             {
+                var list = copies.ToList();
+                var ids = list.Select(q => q.Id).ToHashSet();
+                var chained = list.Any(q => q.NeedsAll.Concat(q.NeedsOne).Concat(q.ConfirmedPrevious).Any(ids.Contains));
+                var q = chained ? list.FirstOrDefault(q => !q.NeedsAll.Concat(q.NeedsOne).Concat(q.ConfirmedPrevious).Any(ids.Contains)) ?? list[0] : list[0];
                 var row = c.Row(EntityKind.Quest, q.Id, q.Level > 0 ? q.Level.ToString(CultureInfo.InvariantCulture) : null);
-                row.Sub = string.Join(" · ", new[] { q.ZoneName, ForeverDbIndex.SideName(q.Side) }.Where(s => s is not null));
+                var many = list.Count == 1 ? null : chained ? $"{list.Count} parts" : $"{list.Count} versions";
+                row.Sub = string.Join(" · ", new[] { q.ZoneName, ForeverDbIndex.SideName(q.Side), many }.Where(s => s is not null));
                 if (q.IsNew) row.Badge = "New";
                 section.Rows.Add(row);
             }

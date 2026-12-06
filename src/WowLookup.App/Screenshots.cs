@@ -271,6 +271,8 @@ internal static class Screenshots
     private static void SaveWhole(MainWindow window, string path)
     {
         if (window.FindName("PageScroll") is not System.Windows.Controls.ScrollViewer scroll || scroll.Content is not FrameworkElement content) return;
+        // Pictures that arrived since the last layout pass change heights: lay out again before measuring.
+        window.UpdateLayout();
         var width = scroll.ViewportWidth;
         var height = Math.Min(content.ActualHeight + content.Margin.Top + content.Margin.Bottom, 9000);
         var visual = new DrawingVisual();

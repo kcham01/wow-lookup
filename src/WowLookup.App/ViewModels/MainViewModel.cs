@@ -504,7 +504,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        CurrentPage = new PageViewModel(page, Services);
+        CurrentPage = new PageViewModel(page, Services.For(page));
         Map.Close();
         _leftPageByBack = false;
         Mode = ViewMode.Page;

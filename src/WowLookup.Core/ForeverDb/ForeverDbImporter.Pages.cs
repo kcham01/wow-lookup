@@ -1518,12 +1518,18 @@ public static partial class ForeverDbImporter
     /// profession, same giver) read "Camping 101 · 12 quests", and copies with the same name and level ("A Rogue's
     /// Deal" for two races) read "2 versions". Class quests are left apart, since the class switch picks among them.
     /// </summary>
-    private static List<PageRow> FoldQuestRows(List<PageRow> rows)
+    private static List<PageRow> FoldQuestRows(List<PageRow> rows, ForeverDbIndex x)
     {
         static string Key(PageRow row)
         {
             var colon = row.Text.IndexOf(": ", StringComparison.Ordinal);
             return colon > 3 ? row.Text[..colon] : row.Text;
+        }
+        // Same-named quests where one needs another are parts of a chain, not copies for different races.
+        bool Chained(List<PageRow> list)
+        {
+            var ids = list.Where(row => row.Link?.Kind == EntityKind.Quest).Select(row => row.Link!.Id).ToHashSet();
+            return ids.Any(id => x.Quests.TryGetValue(id, out var q) && q.NeedsAll.Concat(q.NeedsOne).Concat(q.ConfirmedPrevious).Any(ids.Contains));
         }
         var result = new List<PageRow>();
         foreach (var group in rows.GroupBy(row => (Key(row), row.SpotLabel, row.Classes == 0 ? 0 : row.Classes)))
@@ -1563,7 +1569,7 @@ public static partial class ForeverDbImporter
                 Level = levels.Count > 0 ? levels[0] : first.Level,
                 Sub = named
                     ? $"{list.Count} quests: " + string.Join(", ", list.Select(row => row.Text[(row.Text.IndexOf(": ", StringComparison.Ordinal) + 2)..]).Take(4)) + (list.Count > 4 ? " …" : string.Empty)
-                    : $"{list.Count} versions" + (first.Sub is { } sub ? $" · {sub}" : string.Empty),
+                    : (Chained(list) ? $"{list.Count} parts" : $"{list.Count} versions") + (first.Sub is { } sub ? $" · {sub}" : string.Empty),
                 Badge = list.All(row => row.Badge == "New") ? "New" : null,
                 Spot = first.Spot,
                 SpotLabel = first.SpotLabel,
@@ -1712,7 +1718,7 @@ public static partial class ForeverDbImporter
             if (byHub[i].Count == 0) continue;
             var section = new PageSection { Title = hubs[i].Name, CountNoun = "quest", ShowFirst = 6 };
             foreach (var (id, spot) in byHub[i]) section.Rows.Add(QuestRow(id, spot));
-            section.Rows = FoldQuestRows(section.Rows);
+            section.Rows = FoldQuestRows(section.Rows, x);
             page.Sections.Add(section);
         }
         if (elsewhere.Count > 0)
@@ -1724,7 +1730,7 @@ public static partial class ForeverDbImporter
                 ShowFirst = hubs.Count > 0 ? 6 : 12,
             };
             foreach (var (id, spot) in elsewhere) section.Rows.Add(QuestRow(id, spot));
-            section.Rows = FoldQuestRows(section.Rows);
+            section.Rows = FoldQuestRows(section.Rows, x);
             page.Sections.Add(section);
         }
 

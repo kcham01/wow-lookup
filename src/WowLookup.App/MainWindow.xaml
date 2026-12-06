@@ -1471,6 +1471,12 @@
                         <TextBlock local:SummaryText.Pieces="{Binding Summary}" FontSize="17" LineHeight="27" TextWrapping="Wrap"
                                    Foreground="#FFC6CAD2" Margin="0,12,0,0"
                                    Visibility="{Binding HasSummary, Converter={StaticResource ShowWhenTrue}}" />
+                        <!-- An Alliance quest looked up as Horde (or the other way round) is shown as its own side sees it -->
+                        <Border Margin="0,12,0,0" CornerRadius="8" Padding="12,7" HorizontalAlignment="Left"
+                                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                Visibility="{Binding FactionNote, Converter={StaticResource ShowWhenText}}">
+                            <TextBlock Text="{Binding FactionNote}" FontSize="13" Foreground="{StaticResource QuietTextBrush}" TextWrapping="Wrap" />
+                        </Border>
 
                         <!-- An item's tooltip, as in game -->
                         <ContentControl Content="{Binding Tooltip}" ContentTemplate="{StaticResource TooltipCard}" Focusable="False"
