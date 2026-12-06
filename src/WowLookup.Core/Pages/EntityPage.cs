@@ -23,6 +23,12 @@ public sealed class PageSpawns
     /// <summary>A short note, e.g. "55% drop chance".</summary>
     public string? Detail { get; set; }
 
+    /// <summary>Its icon: a creature's portrait ("creature-display-9021").</summary>
+    public string? Icon { get; set; }
+
+    /// <summary>Its level, e.g. "5–6", for a creature.</summary>
+    public string? Level { get; set; }
+
     public int Map { get; set; }
 
     /// <summary>The places, as x, y, x, y ... (in-game coordinates, 0-100).</summary>
@@ -177,6 +183,12 @@ public sealed class PageRow
 
     /// <summary>A quest's level, for the levels a section's visible quests span.</summary>
     public int Level { get; set; }
+
+    /// <summary>Numbers drawn on a line, read by the section's kind (<see cref="SectionKind.Ladder"/>, <see cref="SectionKind.SkillBars"/>).</summary>
+    public List<int>? Marks { get; set; }
+
+        /// <summary>For a class quest or spell: the classes it's for, as the game's class mask (1 Warrior, 8 Rogue ...); 0 for everyone.</summary>
+    public int Classes { get; set; }
 }
 
 /// <summary>How a section is drawn.</summary>
@@ -208,6 +220,17 @@ public enum SectionKind
     /// chosen tab's sections in place.
     /// </summary>
     Switch,
+
+    /// <summary>
+    /// One row per spell, its ranks as dots on the 1–60 level line (<see cref="PageRow.Marks"/>: the level of each rank).
+    /// </summary>
+    Ladder,
+
+    /// <summary>
+    /// Recipes with their skill-up colours on one 0–375 line (<see cref="PageRow.Marks"/>: learn, yellow, green, grey;
+    /// learn is 0 when it isn't known).
+    /// </summary>
+    SkillBars,
 }
 
 public sealed class PageSection
@@ -248,6 +271,12 @@ public sealed class PageTab
 {
     public string Title { get; set; } = string.Empty;
     public PageLink? Link { get; set; }
+
+    /// <summary>Its icon: a boss's portrait.</summary>
+    public string? Icon { get; set; }
+
+    /// <summary>A short line under the title in a list of tabs, e.g. "Level 20 · 30 kills".</summary>
+    public string? Sub { get; set; }
 
     /// <summary>A quiet line under the tab's heading, e.g. "Boss 2 of 8 · 31 kills seen in Forever".</summary>
     public string? Note { get; set; }

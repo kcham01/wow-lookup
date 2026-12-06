@@ -10,7 +10,7 @@ namespace WowLookup.Core;
 /// </summary>
 public sealed class LookupDatabase
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private readonly string _connectionString;
 
@@ -90,6 +90,22 @@ public sealed class LookupDatabase
                 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
             """;
         command.ExecuteNonQuery();
+
+        // Version 4 adds each entry's picture and quality. Older files get the columns; the next import fills them.
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = connection.CreateCommand())
+        {
+            info.CommandText = "PRAGMA table_info(entity);";
+            using var reader = info.ExecuteReader();
+            while (reader.Read()) columns.Add(reader.GetString(1));
+        }
+        foreach (var (column, type) in new[] { ("icon", "TEXT"), ("tone", "INTEGER NOT NULL DEFAULT 0") })
+        {
+            if (columns.Contains(column)) continue;
+            using var add = connection.CreateCommand();
+            add.CommandText = $"ALTER TABLE entity ADD COLUMN {column} {type};";
+            add.ExecuteNonQuery();
+        }
     }
 
     /// <summary>Add new entries or update existing ones (matched by kind and id), all in one transaction.</summary>
@@ -139,18 +155,22 @@ public sealed class LookupDatabase
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO entity (kind, id, name, subtitle, search_name)
-            VALUES ($kind, $id, $name, $subtitle, $search)
+            INSERT INTO entity (kind, id, name, subtitle, search_name, icon, tone)
+            VALUES ($kind, $id, $name, $subtitle, $search, $icon, $tone)
             ON CONFLICT (kind, id) DO UPDATE SET
                 name = excluded.name,
                 subtitle = excluded.subtitle,
-                search_name = excluded.search_name;
+                search_name = excluded.search_name,
+                icon = excluded.icon,
+                tone = excluded.tone;
             """;
         var kind = command.Parameters.Add("$kind", SqliteType.Integer);
         var id = command.Parameters.Add("$id", SqliteType.Integer);
         var name = command.Parameters.Add("$name", SqliteType.Text);
         var subtitle = command.Parameters.Add("$subtitle", SqliteType.Text);
         var search = command.Parameters.Add("$search", SqliteType.Text);
+        var icon = command.Parameters.Add("$icon", SqliteType.Text);
+        var tone = command.Parameters.Add("$tone", SqliteType.Integer);
         command.Prepare();
 
         var count = 0;
@@ -162,6 +182,8 @@ public sealed class LookupDatabase
             name.Value = record.Name;
             subtitle.Value = (object?)record.Subtitle ?? DBNull.Value;
             search.Value = SearchRanker.Normalize(record.Name);
+            icon.Value = (object?)record.Icon ?? DBNull.Value;
+            tone.Value = record.Tone;
             command.ExecuteNonQuery();
             count++;
         }
@@ -192,12 +214,16 @@ public sealed class LookupDatabase
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, subtitle FROM entity WHERE kind = $kind ORDER BY search_name;";
+        command.CommandText = "SELECT id, name, subtitle, icon, tone FROM entity WHERE kind = $kind ORDER BY search_name;";
         command.Parameters.AddWithValue("$kind", (int)kind);
         var list = new List<EntityRecord>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
-            list.Add(new EntityRecord(kind, reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+            list.Add(new EntityRecord(kind, reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2))
+            {
+                Icon = reader.IsDBNull(3) ? null : reader.GetString(3),
+                Tone = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
+            });
         return list;
     }
 
@@ -243,12 +269,12 @@ public sealed class LookupDatabase
         var q = SearchRanker.Normalize(query);
         if (q.Length == 0 || limit <= 0) return Array.Empty<SearchResult>();
 
-        var candidates = new Dictionary<(EntityKind, int), (string Name, string? Subtitle)>();
+        var candidates = new Dictionary<(EntityKind, int), (string Name, string? Subtitle, string? Icon, int Tone)>();
         using var connection = Open();
 
         // 1. Names that start with the query. Works for one- and two-letter queries too.
         AddCandidates(connection, candidates,
-            "SELECT kind, id, name, subtitle FROM entity WHERE search_name >= $lo AND search_name < $hi ORDER BY length(search_name) LIMIT 400;",
+            "SELECT kind, id, name, subtitle, icon, tone FROM entity WHERE search_name >= $lo AND search_name < $hi ORDER BY length(search_name) LIMIT 400;",
             ("$lo", q), ("$hi", q + '￿'));
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -256,7 +282,7 @@ public sealed class LookupDatabase
         {
             // 2. Names containing the query anywhere (trigram index).
             AddCandidates(connection, candidates,
-                "SELECT e.kind, e.id, e.name, e.subtitle FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 600;",
+                "SELECT e.kind, e.id, e.name, e.subtitle, e.icon, e.tone FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 600;",
                 ("$match", Phrase(q)));
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -265,7 +291,7 @@ public sealed class LookupDatabase
             if (words.Length > 1)
             {
                 AddCandidates(connection, candidates,
-                    "SELECT e.kind, e.id, e.name, e.subtitle FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 600;",
+                    "SELECT e.kind, e.id, e.name, e.subtitle, e.icon, e.tone FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 600;",
                     ("$match", string.Join(" AND ", words.Select(Phrase))));
                 cancellationToken.ThrowIfCancellationRequested();
             }
@@ -280,7 +306,7 @@ public sealed class LookupDatabase
             if (trigrams.Count > 0)
             {
                 AddCandidates(connection, candidates,
-                    "SELECT e.kind, e.id, e.name, e.subtitle FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 800;",
+                    "SELECT e.kind, e.id, e.name, e.subtitle, e.icon, e.tone FROM entity_fts f JOIN entity e ON e.rowid = f.rowid WHERE entity_fts MATCH $match ORDER BY bm25(entity_fts) LIMIT 800;",
                     ("$match", string.Join(" OR ", trigrams.Select(Phrase))));
                 cancellationToken.ThrowIfCancellationRequested();
                 ranked = Rank(q, candidates);
@@ -290,14 +316,14 @@ public sealed class LookupDatabase
         return ranked.Take(limit).ToList();
     }
 
-    private static List<SearchResult> Rank(string q, Dictionary<(EntityKind, int), (string Name, string? Subtitle)> candidates)
+    private static List<SearchResult> Rank(string q, Dictionary<(EntityKind, int), (string Name, string? Subtitle, string? Icon, int Tone)> candidates)
     {
         var results = new List<SearchResult>(candidates.Count);
-        foreach (var ((kind, id), (name, subtitle)) in candidates)
+        foreach (var ((kind, id), (name, subtitle, icon, tone)) in candidates)
         {
             var rating = SearchRanker.Rate(q, name);
             if (rating is null) continue;
-            results.Add(new SearchResult(kind, id, name, subtitle, rating.Value.Match, rating.Value.Score));
+            results.Add(new SearchResult(kind, id, name, subtitle, rating.Value.Match, rating.Value.Score) { Icon = icon, Tone = tone });
         }
 
         results.Sort((a, b) =>
@@ -314,7 +340,7 @@ public sealed class LookupDatabase
 
     private static void AddCandidates(
         SqliteConnection connection,
-        Dictionary<(EntityKind, int), (string Name, string? Subtitle)> candidates,
+        Dictionary<(EntityKind, int), (string Name, string? Subtitle, string? Icon, int Tone)> candidates,
         string sql,
         params (string Name, string Value)[] parameters)
     {
@@ -326,7 +352,9 @@ public sealed class LookupDatabase
         {
             var key = ((EntityKind)reader.GetInt32(0), reader.GetInt32(1));
             if (candidates.ContainsKey(key)) continue;
-            candidates[key] = (reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+            candidates[key] = (reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.FieldCount > 4 && !reader.IsDBNull(4) ? reader.GetString(4) : null,
+                reader.FieldCount > 5 && !reader.IsDBNull(5) ? reader.GetInt32(5) : 0);
         }
     }
 

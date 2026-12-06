@@ -109,7 +109,7 @@
                     <Grid Background="Transparent" Height="60" Margin="0,2">
                         <Border x:Name="Marker" Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}"
                                 CornerRadius="0,2,2,0" Margin="0,14" Visibility="Collapsed" />
-                        <Border x:Name="Tile" Width="56" CornerRadius="10" Background="Transparent" HorizontalAlignment="Center" Padding="0,8,0,6">
+                        <Border x:Name="Tile" Width="66" CornerRadius="10" Background="Transparent" HorizontalAlignment="Center" Padding="0,8,0,6">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding Glyph}" Style="{StaticResource IconText}" FontSize="18"
                                            Foreground="{TemplateBinding Foreground}" />

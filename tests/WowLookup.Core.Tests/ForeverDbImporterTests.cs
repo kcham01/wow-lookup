@@ -388,8 +388,8 @@ public sealed class ForeverDbImporterTests : IDisposable
         // Tough Jerky's facts name its likeliest source, "Frostmane Troll Whelp", without a number.
         var world = Assert.Single(Page(result, EntityKind.Item, 117).Sections, s => s.Title == "Drops in the world");
         Assert.Equal(new Pages.PageLink(EntityKind.Npc, 706), world.Rows[0].Link);
-        var drops = Assert.Single(Page(result, EntityKind.Npc, 706).Sections, s => s.Title == "Drops");
-        Assert.Contains(drops.Rows, r => r.Link == new Pages.PageLink(EntityKind.Item, 117));
+        var drops = Page(result, EntityKind.Npc, 706).Sections.Where(s => s.Kind == Pages.SectionKind.Loot).SelectMany(s => s.Rows);
+        Assert.Contains(drops, r => r.Link == new Pages.PageLink(EntityKind.Item, 117));
     }
 
     [Fact]
@@ -423,8 +423,9 @@ public sealed class ForeverDbImporterTests : IDisposable
 
         // Steps: pick up, kill, turn in, numbered.
         var steps = Assert.Single(page.Sections, s => s.Kind == Pages.SectionKind.Steps);
-        Assert.Equal(new[] { "Pick up from", "Kill", "Turn in to" }, steps.Rows.Select(r => r.Lead));
-        Assert.Equal(new int?[] { 1, 2, 3 }, steps.Rows.Select(r => r.Number));
+        // The same NPC gives the quest and takes it back: one step, not two with the same map.
+        Assert.Equal(new[] { "Pick up from, and turn in to", "Kill" }, steps.Rows.Select(r => r.Lead));
+        Assert.Equal(new int?[] { 1, 2 }, steps.Rows.Select(r => r.Number));
         Assert.Equal("×10", steps.Rows[1].Detail);
 
         // What the quest guide adds: XP, money, reputation, the quest text and the rewards.

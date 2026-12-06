@@ -31,7 +31,7 @@ internal static class Screenshots
                 .Select(f => (Name: Path.GetFileNameWithoutExtension(f), Page: EntityPage.FromJson(File.ReadAllText(f))!))
                 .ToList();
             var records = pages.Where(p => p.Page.Kind != EntityKind.Directory)
-                .Select(p => new EntityRecord(p.Page.Kind, p.Page.Id, p.Page.Title, p.Page.Subtitle))
+                .Select(p => new EntityRecord(p.Page.Kind, p.Page.Id, p.Page.Title, p.Page.Subtitle) { Icon = p.Page.Icon, Tone = (int)p.Page.TitleTone })
                 .ToList();
 
             var dbPath = Path.Combine(Path.GetTempPath(), $"wowlookup-shots-{Guid.NewGuid():N}.db");
@@ -54,6 +54,12 @@ internal static class Screenshots
             await Task.Delay(800);
             await Settle();
             Save(window, Path.Combine(outFolder, "01-search.png"));
+            // Results with icons and portraits: creatures and their drops.
+            vm.SearchText = "dark";
+            await Task.Delay(800);
+            await Settle();
+            await WaitFor(() => vm.Results.Where(r => r.HasIcon).Take(12).All(r => r.IconImage is not null), 20);
+            Save(window, Path.Combine(outFolder, "01-search-icons.png"));
             vm.SearchText = string.Empty;
 
             foreach (var (name, page) in pages)
@@ -120,6 +126,19 @@ internal static class Screenshots
                         File.AppendAllText(Path.Combine(outFolder, "tooltip-errors.txt"), name + ": " + ex + Environment.NewLine);
                     }
                 }
+            }
+
+            // The class switch: a zone as a rogue sees it (other classes' quests left out), with the picker open.
+            if (pages.FirstOrDefault(p => p.Page.Kind == EntityKind.Zone) is { Page: { } zone })
+            {
+                vm.SelectedClass = vm.ClassChoices.First(c => c.Name == "Rogue");
+                vm.Open(new PageLink(zone.Kind, zone.Id));
+                await WaitForMaps(vm);
+                vm.IsClassPickerOpen = true;
+                await Settle();
+                Save(window, Path.Combine(outFolder, "99-class-rogue.png"));
+                vm.IsClassPickerOpen = false;
+                vm.SelectedClass = vm.ClassChoices[0];
             }
 
             bindingLog.Flush();

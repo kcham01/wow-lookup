@@ -63,6 +63,12 @@ internal sealed partial class ForeverDbIndex
         [249] = "Drakefire Amulet in your bags (it doesn't need to be worn)",
     };
 
+    /// <summary>The item a raid asks for (Onyxia's Lair: Drakefire Amulet), whose quest chain is the attunement.</summary>
+    public static readonly Dictionary<int, int> RaidKeyItem = new()
+    {
+        [249] = 16309,
+    };
+
     private void DropNotInstances()
     {
         foreach (var (id, why) in NotInstances)

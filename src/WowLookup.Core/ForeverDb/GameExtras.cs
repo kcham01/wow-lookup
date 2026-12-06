@@ -321,7 +321,26 @@ internal sealed class PortraitData
 
     public Dictionary<int, int> Models { get; } = new();
 
-    public static string? IconFor(int npc) => Instance.Models.TryGetValue(npc, out var model) ? $"creature-display-{model}" : null;
+    /// <summary>The creature type number (CMaNGOS creature_template.CreatureType).</summary>
+    public Dictionary<int, int> Types { get; } = new();
+
+    public static string? IconFor(int npc) => Instance.Models.TryGetValue(npc, out var model) && model > 0 ? $"creature-display-{model}" : null;
+
+    /// <summary>"Beast", "Demon", "Undead" ...: the game's creature type, or null when it isn't known or says nothing.</summary>
+    public static string? TypeOf(int npc) => Instance.Types.TryGetValue(npc, out var t) ? t switch
+    {
+        1 => "Beast",
+        2 => "Dragonkin",
+        3 => "Demon",
+        4 => "Elemental",
+        5 => "Giant",
+        6 => "Undead",
+        7 => "Humanoid",
+        8 => "Critter",
+        9 => "Mechanical",
+        11 => "Totem",
+        _ => null,
+    } : null;
 
     private static PortraitData Load()
     {
@@ -332,10 +351,10 @@ internal sealed class PortraitData
         using var reader = new StreamReader(gzip, Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {
-            var tab = line.IndexOf('\t');
-            if (tab > 0 && int.TryParse(line.AsSpan(0, tab), NumberStyles.Integer, CultureInfo.InvariantCulture, out var npc)
-                && int.TryParse(line.AsSpan(tab + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var model))
-                data.Models[npc] = model;
+            var f = line.Split('\t');
+            if (f.Length < 2 || !int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var npc)) continue;
+            if (int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var model) && model > 0) data.Models[npc] = model;
+            if (f.Length > 2 && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var type) && type > 0) data.Types[npc] = type;
         }
         return data;
     }

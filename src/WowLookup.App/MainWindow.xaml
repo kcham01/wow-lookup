@@ -171,15 +171,46 @@
         </Style>
 
         <DataTemplate x:Key="ResultTemplate" DataType="{x:Type vm:ResultRow}">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Name}" FontSize="14.5" />
-                    <TextBlock Text="  close match" Style="{StaticResource QuietText}" FontStyle="Italic" VerticalAlignment="Center"
-                               Visibility="{Binding IsTypoMatch, Converter={StaticResource ShowWhenTrue}}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- An item's or spell's icon in its quality frame, an NPC's round portrait, or a glyph for the kind -->
+                <Grid Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Border CornerRadius="7" BorderThickness="1.5" BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}"
+                            Visibility="{Binding IsSquareIcon, Converter={StaticResource ShowWhenTrue}}">
+                        <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Clip>
+                                <RectangleGeometry Rect="0,0,31,31" RadiusX="5.5" RadiusY="5.5" />
+                            </Image.Clip>
+                        </Image>
+                    </Border>
+                    <Grid Visibility="{Binding IsPortrait, Converter={StaticResource ShowWhenTrue}}">
+                        <Ellipse Fill="{StaticResource RaisedBrush}" Stroke="{StaticResource StrongBorderBrush}" StrokeThickness="1" />
+                        <TextBlock Text="{Binding KindGlyph}" Style="{StaticResource IconText}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenFalse}}" />
+                        <Image Source="{Binding IconImage}" Stretch="UniformToFill" Margin="1" RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Clip>
+                                <EllipseGeometry Center="16,16" RadiusX="16" RadiusY="16" />
+                            </Image.Clip>
+                        </Image>
+                    </Grid>
+                    <Border CornerRadius="7" Background="{StaticResource RaisedBrush}"
+                            Visibility="{Binding HasIcon, Converter={StaticResource ShowWhenFalse}}">
+                        <TextBlock Text="{Binding KindGlyph}" Style="{StaticResource IconText}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" Foreground="{Binding NameBrush}" />
+                        <TextBlock Text="  close match" Style="{StaticResource QuietText}" FontStyle="Italic" VerticalAlignment="Center"
+                                   Visibility="{Binding IsTypoMatch, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                               Visibility="{Binding HasSubtitle, Converter={StaticResource ShowWhenTrue}}" />
                 </StackPanel>
-                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
-                           Visibility="{Binding HasSubtitle, Converter={StaticResource ShowWhenTrue}}" />
-            </StackPanel>
+            </Grid>
         </DataTemplate>
 
         <!-- ============================================================ pieces shared by sections -->
@@ -389,10 +420,25 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:MapKeyVm}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
-                                        <Ellipse Width="9" Height="9" Fill="{Binding Fill}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Label}" FontSize="12.5" Margin="6,0,0,0" />
-                                        <TextBlock Text="{Binding Detail}" FontSize="12.5" Foreground="{StaticResource QuietTextBrush}" Margin="5,0,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3">
+                                        <!-- the creature's portrait in a ring of its dots' colour -->
+                                        <Grid Width="26" Height="26" VerticalAlignment="Center">
+                                            <Ellipse Fill="{Binding Fill}" />
+                                            <Ellipse Margin="2" Fill="{StaticResource RaisedBrush}" />
+                                            <Image Source="{Binding IconImage}" Stretch="UniformToFill" Margin="2" RenderOptions.BitmapScalingMode="HighQuality">
+                                                <Image.Clip>
+                                                    <EllipseGeometry Center="11,11" RadiusX="11" RadiusY="11" />
+                                                </Image.Clip>
+                                            </Image>
+                                        </Grid>
+                                        <StackPanel Margin="7,0,0,0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Label}" FontSize="12.5" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="12.5" Foreground="{StaticResource QuietTextBrush}" Margin="5,0,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Level}" FontSize="11" Foreground="{StaticResource FaintTextBrush}"
+                                                       Visibility="{Binding HasLevel, Converter={StaticResource ShowWhenTrue}}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -655,6 +701,126 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- A class's spells: one row per spell, a dot for each rank on the 1–60 line -->
+        <DataTemplate x:Key="LadderRow" DataType="{x:Type vm:RowVm}">
+            <Button Style="{StaticResource RowButton}" Padding="10,5" IsEnabled="{Binding IsLink}"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding Link}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="104" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="6" BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Center"
+                                BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}">
+                            <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                <Image.Clip>
+                                    <RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5" />
+                                </Image.Clip>
+                            </Image>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" MaxWidth="210">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Text}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                    <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <local:MarkLine Grid.Column="1" Kind="Ladder" Marks="{Binding Marks}" VerticalAlignment="Center" Margin="8,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12.5"
+                               VerticalAlignment="Center" TextAlignment="Right" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <!-- A recipe: what it makes, its skill-up colours on the profession's skill line, the skill to learn it -->
+        <DataTemplate x:Key="SkillBarRow" DataType="{x:Type vm:RowVm}">
+            <Button Style="{StaticResource RowButton}" Padding="8,5" IsEnabled="{Binding IsLink}"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="56" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="32" Height="32" CornerRadius="7" BorderThickness="1.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                BorderBrush="{Binding IconFrame}" Background="{Binding IconFill}">
+                            <Grid>
+                                <TextBlock Text="{Binding IconLetter}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding Foreground}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenFalse}}" />
+                                <Image Source="{Binding IconImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Image.Clip>
+                                        <RectangleGeometry Rect="0,0,29,29" RadiusX="5.5" RadiusY="5.5" />
+                                    </Image.Clip>
+                                </Image>
+                            </Grid>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" MaxWidth="236">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Text}" FontSize="14" Foreground="{Binding Foreground}" TextTrimming="CharacterEllipsis" />
+                                <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                    <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                        <local:MarkLine Kind="SkillBars" Marks="{Binding Marks}" Max="{Binding MarkMax}"
+                                        Visibility="{Binding HasMarks, Converter={StaticResource ShowWhenTrue}}" />
+                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11" Margin="6,0,0,0"
+                                   Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="LadderSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <Grid Margin="10,0,10,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="104" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Level" Style="{StaticResource LabelText}" FontSize="11" VerticalAlignment="Center" />
+                    <local:MarkLine Grid.Column="1" Kind="Ladder" IsAxis="True" Margin="8,0" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource LadderRow}" Focusable="False" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ShowAllButton}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SkillBarsSection" DataType="{x:Type vm:SectionVm}">
+            <StackPanel Margin="0,30,0,0">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
+                <Grid Margin="8,0,8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="56" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Skill" Style="{StaticResource LabelText}" FontSize="11" VerticalAlignment="Center" />
+                    <local:MarkLine Grid.Column="1" Kind="SkillBars" IsAxis="True" Max="{Binding MarkMax}" Margin="8,0" />
+                    <TextBlock Grid.Column="2" Text="Learn" Style="{StaticResource LabelText}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding VisibleRows}" ItemTemplate="{StaticResource SkillBarRow}" Focusable="False" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ShowAllButton}" />
+            </StackPanel>
+        </DataTemplate>
+
         <!-- A switch: the same rows two ways (recipes by skill rank or by type), chosen at the top -->
         <DataTemplate x:Key="SwitchSection" DataType="{x:Type vm:SectionVm}">
             <StackPanel Margin="0,30,0,0">
@@ -686,58 +852,110 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Tabs: a pill per boss, then the chosen boss's loot -->
+        <!-- Tabs: the bosses down the left (portrait, name, level and kills), the chosen boss's loot beside them -->
+        <Style x:Key="BossTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" CornerRadius="10" Padding="8,6" Margin="0,0,0,2" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource RaisedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="TabsSection" DataType="{x:Type vm:SectionVm}">
             <StackPanel Margin="0,30,0,0">
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
-                <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:TabVm}">
-                            <RadioButton Style="{StaticResource TabPill}" IsChecked="{Binding IsSelected, Mode=TwoWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Grid Width="22" Height="22">
-                                        <Ellipse x:Name="Dot" Fill="{StaticResource RaisedBrush}" />
-                                        <TextBlock x:Name="Number" Text="{Binding Number}" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource QuietTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="236" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False" Margin="0,0,14,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TabVm}">
+                                <RadioButton Style="{StaticResource BossTab}" IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Width="38" Height="38">
+                                            <Ellipse x:Name="Ring" Fill="{StaticResource StrongBorderBrush}" />
+                                            <Ellipse Margin="2" Fill="{StaticResource RaisedBrush}" />
+                                            <TextBlock x:Name="Number" Text="{Binding Number}" FontSize="12.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource QuietTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenFalse}}" />
+                                            <Image Source="{Binding IconImage}" Stretch="UniformToFill" Margin="2" RenderOptions.BitmapScalingMode="HighQuality">
+                                                <Image.Clip>
+                                                    <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17" />
+                                                </Image.Clip>
+                                            </Image>
+                                            <!-- the boss's number, on the portrait's corner -->
+                                            <Border x:Name="Badge" Width="16" Height="16" CornerRadius="8" Background="{StaticResource CardBrush}"
+                                                    BorderBrush="{StaticResource StrongBorderBrush}" BorderThickness="1"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-2"
+                                                    Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenTrue}}">
+                                                <TextBlock x:Name="BadgeNumber" Text="{Binding Number}" FontSize="9.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource QuietTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="Name" Text="{Binding Title}" FontSize="13.5" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="11.5" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                                        </StackPanel>
                                     </Grid>
-                                    <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                                </StackPanel>
-                            </RadioButton>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                    <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                    <Setter TargetName="Number" Property="Foreground" Value="{StaticResource OnAccentBrush}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                                </RadioButton>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="Ring" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                        <Setter TargetName="Number" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                        <Setter TargetName="Badge" Property="Background" Value="{StaticResource AccentBrush}" />
+                                        <Setter TargetName="Badge" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                        <Setter TargetName="BadgeNumber" Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                        <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                <ContentControl Content="{Binding SelectedTab}" Focusable="False" Margin="0,14,0,0">
-                    <ContentControl.ContentTemplate>
-                        <DataTemplate DataType="{x:Type vm:TabVm}">
-                            <Border Background="{StaticResource CardBrush}" CornerRadius="14" Padding="20,18,20,20"
-                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                                <StackPanel>
-                                    <Button Content="{Binding Title}" Style="{StaticResource LinkButton}" FontFamily="{StaticResource DisplayFont}"
-                                            FontSize="22" FontWeight="SemiBold"
-                                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding Link}"
-                                            Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
-                                    <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold"
-                                               Visibility="{Binding IsLink, Converter={StaticResource ShowWhenFalse}}" />
-                                    <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" Margin="0,4,0,0" />
-                                    <ItemsControl ItemsSource="{Binding Sections}" ItemTemplateSelector="{StaticResource SectionSelector}"
-                                                  Focusable="False" Margin="0,-10,0,0" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                </ContentControl>
+                    <ContentControl Grid.Column="1" Content="{Binding SelectedTab}" Focusable="False" VerticalAlignment="Top">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="{x:Type vm:TabVm}">
+                                <Border Background="{StaticResource CardBrush}" CornerRadius="14" Padding="20,18,20,20"
+                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <Button Content="{Binding Title}" Style="{StaticResource LinkButton}" FontFamily="{StaticResource DisplayFont}"
+                                                FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Left"
+                                                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding Link}"
+                                                Visibility="{Binding IsLink, Converter={StaticResource ShowWhenTrue}}" />
+                                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold"
+                                                   Visibility="{Binding IsLink, Converter={StaticResource ShowWhenFalse}}" />
+                                        <TextBlock Text="{Binding Note}" Style="{StaticResource QuietText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Sections}" ItemTemplateSelector="{StaticResource SectionSelector}"
+                                                      Focusable="False" Margin="0,-10,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+                </Grid>
             </StackPanel>
         </DataTemplate>
     </Window.Resources>
@@ -786,7 +1004,7 @@
                     <local:RailButton Style="{StaticResource RailButton}" Content="Classes" Glyph="&#xE716;"
                                       IsActive="{Binding IsClassesRail}" Command="{Binding BrowseCommand}" CommandParameter="Classes"
                                       ToolTip="Classes: spells by level, class quests, gear" />
-                    <local:RailButton Style="{StaticResource RailButton}" Content="Crafting" Glyph="&#xE90F;"
+                    <local:RailButton Style="{StaticResource RailButton}" Content="Professions" Glyph="&#xE90F;"
                                       IsActive="{Binding IsProfessionsRail}" Command="{Binding BrowseCommand}" CommandParameter="Professions"
                                       ToolTip="Professions: every recipe by skill" />
                 </StackPanel>
@@ -806,7 +1024,66 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+
+                    <!-- Your class: class quests and spells for other classes are left out -->
+                    <Grid Grid.Column="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <ToggleButton x:Name="ClassButton" IsChecked="{Binding IsClassPickerOpen, Mode=TwoWay}" Cursor="Hand"
+                                      ToolTip="Your class: class quests and spells for the other classes are left out" AutomationProperties.Name="Class">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Frame" CornerRadius="10" Padding="8,5,10,5" Background="{StaticResource CardBrush}"
+                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentLineBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <StackPanel Orientation="Horizontal" DataContext="{Binding SelectedClass}">
+                                <Border Width="20" Height="20" CornerRadius="5" Margin="0,0,8,0" Background="{StaticResource RaisedBrush}"
+                                        Visibility="{Binding HasIcon, Converter={StaticResource ShowWhenTrue}}">
+                                    <Image Source="{Binding IconImage}" Stretch="UniformToFill">
+                                        <Image.Clip>
+                                            <RectangleGeometry Rect="0,0,20,20" RadiusX="5" RadiusY="5" />
+                                        </Image.Clip>
+                                    </Image>
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
+                                <TextBlock Text="&#xE70D;" Style="{StaticResource IconText}" FontSize="10" Margin="8,1,0,0" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup IsOpen="{Binding IsClassPickerOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=ClassButton}"
+                               Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource StrongBorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="4" MinWidth="170">
+                                <ItemsControl ItemsSource="{Binding ClassChoices}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:ClassChoiceVm}">
+                                            <Button Style="{StaticResource RowButton}" Padding="8,5"
+                                                    Command="{Binding DataContext.PickClassCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="22" Height="22" CornerRadius="5" Margin="0,0,10,0" Background="{StaticResource RaisedBrush}">
+                                                        <Image Source="{Binding IconImage}" Stretch="UniformToFill">
+                                                            <Image.Clip>
+                                                                <RectangleGeometry Rect="0,0,22,22" RadiusX="5" RadiusY="5" />
+                                                            </Image.Clip>
+                                                        </Image>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" FontSize="13.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                    </Grid>
 
                     <!-- Your faction: pages and search leave out what only the other one can use -->
                     <Border Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" CornerRadius="10" Padding="3"

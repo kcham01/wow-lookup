@@ -77,6 +77,12 @@ public sealed class PageServices
     /// <summary>"A" or "H".</summary>
     public string Faction => Settings.Faction;
 
+    /// <summary>The chosen class's bit in the game's class mask, or 0 when every class is shown.</summary>
+    public int ClassMask => Settings.ClassId is > 0 and <= 11 ? 1 << (Settings.ClassId - 1) : 0;
+
+    /// <summary>A row for everyone, or for the chosen class (with no class chosen, every row).</summary>
+    public bool Shows(PageRow row) => (row.Side is null || row.Side == Faction) && (row.Classes == 0 || ClassMask == 0 || (row.Classes & ClassMask) != 0);
+
     /// <summary>Another page, e.g. an item's for its tooltip.</summary>
     public required Func<PageLink, EntityPage?> LoadPage { get; init; }
 }
@@ -301,9 +307,15 @@ public sealed class SectionVm : ObservableObject
         Section = section;
         _services = services;
         var faction = services.Faction;
-        FilteredRows = section.Rows.Where(r => r.Side is null || r.Side == faction)
+        FilteredRows = section.Rows.Where(services.Shows)
             .Select((r, i) => new RowVm(r, services, i == 0)).ToList();
         Rows = FilteredRows;
+        // Recipes share one skill line: to 300, or 375 when the section has skill-ups past 300.
+        if (section.Kind == SectionKind.SkillBars)
+        {
+            MarkMax = FilteredRows.Any(r => r.Marks.Count > 0 && r.Marks[^1] > 300) ? 375 : 300;
+            foreach (var r in FilteredRows) r.MarkMax = MarkMax;
+        }
         if (section.Kind == SectionKind.Progress)
         {
             for (var i = 0; i < Rows.Count; i++) Rows[i].IsLast = i == Rows.Count - 1;
@@ -340,6 +352,9 @@ public sealed class SectionVm : ObservableObject
     public IReadOnlyList<RowVm> Rows { get; }
     public int VisibleCount => Rows.Count;
     public IReadOnlyList<TabVm> Tabs { get; }
+
+    /// <summary>The top of the skill line a recipe section's bars are drawn on.</summary>
+    public int MarkMax { get; } = 60;
 
     private string MakeAside()
     {
@@ -405,11 +420,16 @@ public sealed class TabVm : ObservableObject
     private readonly SectionVm _owner;
     private bool _isSelected;
 
+    private readonly PageServices _services;
+    private BitmapSource? _iconImage;
+    private bool _iconRequested;
+
     public TabVm(PageTab tab, int number, SectionVm owner, PageServices services)
     {
         Tab = tab;
         Number = number;
         _owner = owner;
+        _services = services;
         Sections = tab.Sections.Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
         SelectCommand = new RelayCommand(() => _owner.SelectedTab = this);
     }
@@ -420,6 +440,34 @@ public sealed class TabVm : ObservableObject
     public PageLink? Link => Tab.Link;
     public bool IsLink => Tab.Link is not null;
     public string Note => Tab.Note ?? string.Empty;
+    public string Sub => Tab.Sub ?? string.Empty;
+    public bool HasSub => Sub.Length > 0;
+    public bool HasIcon => Tab.Icon is not null;
+
+    /// <summary>A boss's portrait, loaded when the list is first drawn.</summary>
+    public BitmapSource? IconImage
+    {
+        get
+        {
+            if (!_iconRequested && Tab.Icon is { } icon)
+            {
+                _iconRequested = true;
+                _ = LoadIconAsync(icon);
+            }
+            return _iconImage;
+        }
+    }
+
+    public bool HasIconImage => _iconImage is not null;
+
+    private async Task LoadIconAsync(string icon)
+    {
+        _iconImage = await _services.Icons.GetAsync(icon);
+        if (_iconImage is null) return;
+        OnPropertyChanged(nameof(IconImage));
+        OnPropertyChanged(nameof(HasIconImage));
+    }
+
     public IReadOnlyList<SectionVm> Sections { get; }
     public RelayCommand SelectCommand { get; }
 
@@ -522,6 +570,13 @@ public sealed class RowVm : ObservableObject
     public bool HasLead => Lead.Length > 0;
     public bool Highlight => Row.Highlight;
     public bool IsFirst { get; }
+
+    /// <summary>A spell's rank levels or a recipe's skill-up points, drawn on a line.</summary>
+    public IReadOnlyList<int> Marks => Row.Marks ?? (IReadOnlyList<int>)Array.Empty<int>();
+    public bool HasMarks => Marks.Count > 0;
+
+    /// <summary>The top of the line (set by the section).</summary>
+    public int MarkMax { get; set; } = 60;
     public bool IsLast { get; set; }
 
     public string NumberText => Row.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
@@ -545,7 +600,13 @@ public sealed class RowVm : ObservableObject
 
     private IReadOnlyList<MapKeyVm> MakeKey() =>
         (Row.Spawns ?? new List<PageSpawns>()).Where(s => Row.Spot is null || s.Map == Row.Spot.Map)
-            .Select((s, i) => new MapKeyVm(s.Label, s.Detail?.Replace(" drop chance", string.Empty) ?? $"{s.Points.Count / 2} spawns", MapColors.Spawns[i % MapColors.Spawns.Length]))
+            .Select((s, i) => new MapKeyVm(s.Label, s.Detail?.Replace(" drop chance", string.Empty) ?? $"{s.Points.Count / 2} spawns", MapColors.Spawns[i % MapColors.Spawns.Length])
+            {
+                Link = s.Link,
+                Level = s.Level ?? string.Empty,
+                Icon = s.Icon,
+                Icons = _services.Icons,
+            })
             .ToList();
 
     /// <summary>A small crop of the zone map around the place and every spawn, for step cards. Loads (and downloads) on first use.</summary>
@@ -619,8 +680,53 @@ public sealed class RowVm : ObservableObject
     private const double MiniMapZoom = 3;
 }
 
-/// <summary>One creature in a step's small map key: its name, drop chance and colour.</summary>
-public sealed record MapKeyVm(string Label, string Detail, Brush Fill);
+/// <summary>One creature in a step's small map key: its portrait, name, level, drop chance and the colour of its dots.</summary>
+public sealed class MapKeyVm : ObservableObject
+{
+    private BitmapSource? _image;
+    private bool _requested;
+
+    public MapKeyVm(string label, string detail, Brush fill)
+    {
+        Label = label;
+        Detail = detail;
+        Fill = fill;
+    }
+
+    public string Label { get; }
+    public string Detail { get; }
+    public Brush Fill { get; }
+    public PageLink? Link { get; init; }
+    public bool IsLink => Link is not null;
+    public string Level { get; init; } = string.Empty;
+    public bool HasLevel => Level.Length > 0;
+    public string? Icon { get; init; }
+    public IconLibrary? Icons { get; init; }
+    public bool HasIcon => Icon is not null;
+
+    public BitmapSource? IconImage
+    {
+        get
+        {
+            if (!_requested && Icon is { } icon && Icons is { } icons)
+            {
+                _requested = true;
+                _ = LoadAsync(icons, icon);
+            }
+            return _image;
+        }
+    }
+
+    public bool HasIconImage => _image is not null;
+
+    private async Task LoadAsync(IconLibrary icons, string icon)
+    {
+        _image = await icons.GetAsync(icon);
+        if (_image is null) return;
+        OnPropertyChanged(nameof(IconImage));
+        OnPropertyChanged(nameof(HasIconImage));
+    }
+}
 
 /// <summary>
 /// The zone map near the top of a page: a zone's hubs (hover for their quests, click to see them on the big map),

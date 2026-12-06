@@ -9,6 +9,9 @@ public sealed class AppSettings
     /// <summary>"A" (Alliance) or "H" (Horde): the faction whose quests, NPCs and items the pages show.</summary>
     public string Faction { get; set; } = "H";
 
+    /// <summary>Your class, as the game's class id (1 Warrior, 4 Rogue, 11 Druid); 0 shows every class's quests and spells.</summary>
+    public int ClassId { get; set; }
+
     /// <summary>How recipes were last sorted on a profession page: 0 by skill rank, 1 by type.</summary>
     public int RecipeSort { get; set; }
 

@@ -5,6 +5,7 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using WowLookup.App.Maps;
 using WowLookup.Core;
+using WowLookup.Core.ForeverDb;
 using WowLookup.Core.Pages;
 
 namespace WowLookup.App.ViewModels;
@@ -75,6 +76,12 @@ public sealed class MainViewModel : ObservableObject
             if (CurrentPage is not null) Map.ShowPageMap(CurrentPage, group);
         });
         SetFactionCommand = new RelayCommand<string>(f => Faction = f ?? Faction);
+        ClassChoices = new[] { new ClassChoiceVm(0, "All classes", null, Icons) }
+            .Concat(ItemTypes.Classes.Select((c, i) => (Id: i + 1, c.Token, c.Name)).Where(c => c.Token.Length > 0)
+                .Select(c => new ClassChoiceVm(c.Id, c.Name, "classicon_" + c.Token.ToLowerInvariant(), Icons)))
+            .ToList();
+        PickClassCommand = new RelayCommand<ClassChoiceVm>(c => { if (c is not null) SelectedClass = c; IsClassPickerOpen = false; });
+        _selectedClass = ClassChoices.FirstOrDefault(c => c.Id == Settings.ClassId) ?? ClassChoices[0];
         GoHomeCommand = new RelayCommand(GoHome);
         BrowseCommand = new RelayCommand<string>(Browse);
         RefreshMapsText();
@@ -112,6 +119,35 @@ public sealed class MainViewModel : ObservableObject
             if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false, keepScroll: true);
             if (HasQuery) _ = RunSearchAsync(_searchText);
         }
+    }
+
+    /// <summary>"All classes" and each class, for the switch beside the faction.</summary>
+    public IReadOnlyList<ClassChoiceVm> ClassChoices { get; }
+    private ClassChoiceVm _selectedClass;
+
+    /// <summary>Your class: class quests and spells for the other classes are left out of pages. "All classes" shows them all.</summary>
+    public ClassChoiceVm SelectedClass
+    {
+        get => _selectedClass;
+        set
+        {
+            if (value is null || ReferenceEquals(value, _selectedClass)) return;
+            _selectedClass = value;
+            Settings.ClassId = value.Id;
+            Settings.Save();
+            OnPropertyChanged();
+            IsClassPickerOpen = false;
+            if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false, keepScroll: true);
+        }
+    }
+
+    public RelayCommand<ClassChoiceVm> PickClassCommand { get; }
+
+    private bool _isClassPickerOpen;
+    public bool IsClassPickerOpen
+    {
+        get => _isClassPickerOpen;
+        set => SetProperty(ref _isClassPickerOpen, value);
     }
 
     public bool IsAlliance => Faction == "A";
@@ -386,7 +422,7 @@ public sealed class MainViewModel : ObservableObject
         var hidden = results.Count - shown.Count;
 
         Results.Clear();
-        foreach (var result in shown) Results.Add(new ResultRow(result));
+        foreach (var result in shown) Results.Add(new ResultRow(result, Icons));
 
         var hiddenText = hidden == 0 ? string.Empty : $" ({hidden:N0} {other}-only left out; switch faction at the top to see them)";
         ResultSummary = shown.Count switch

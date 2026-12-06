@@ -61,26 +61,29 @@ public static partial class ForeverDbImporter
             spells.Count > 0 ? $"{Plural(distinctSpells, "spell")} ({Plural(spells.Count, "rank")} in all)" : "No spells recorded yet",
             quests.Count > 0 ? $", and {Plural(quests.Count, "quest")} only {Pluralize(name)} can do." : ".");
 
-        // Spells by ten levels.
-        foreach (var group in spells.GroupBy(s => Math.Max(0, s.Value.Level - 1) / 10))
+        // One row per spell, its ranks as dots at the level each is trained: the trainer visits read straight across
+        // instead of 90 rows, one per rank.
+        if (spells.Count > 0)
         {
-            var lo = group.Key * 10 + 1;
-            var section = new PageSection
+            var ladder = new PageSection { Title = "Spells", Kind = SectionKind.Ladder, Aside = "each dot is a rank, at the level you can train it" };
+            foreach (var group in spells.GroupBy(s => s.Value.Name).OrderBy(g => g.Min(s => s.Value.Level)).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
             {
-                Title = $"Levels {lo}–{lo + 9}",
-                Aside = Plural(group.Count(), "spell"),
-                ShowFirst = 8,
-            };
-            foreach (var (id, s) in group)
-            {
-                var row = c.Row(EntityKind.Spell, id, s.Level > 0 ? $"Level {s.Level}" : null);
-                row.Sub = s.Quest is not null ? $"{s.Rank} · from the quest {s.Quest}".TrimStart(' ', '·') : s.Rank.Length > 0 ? s.Rank : null;
+                var ranks = group.OrderBy(s => s.Value.Level).ToList();
+                var (firstId, first) = ranks[0];
+                var levels = ranks.Select(s => s.Value.Level).Where(l => l > 0).ToList();
+                var row = c.Row(EntityKind.Spell, ranks[^1].Key,
+                    levels.Count switch { 0 => null, 1 => $"level {levels[0]}", _ => $"{Plural(ranks.Count, "rank")} · {levels[0]}–{levels[^1]}" });
+                row.Text = group.Key;
+                row.Marks = levels;
+                row.Icon ??= c.Row(EntityKind.Spell, firstId).Icon;
+                var quest = ranks.Select(s => s.Value.Quest).FirstOrDefault(q => q is not null);
+                row.Sub = first.Rank == "Passive" ? "Passive" : quest is not null ? $"one rank from the quest {quest}" : null;
                 // Forever's own spells have ids from 1,000,000 up (Classic's stop near 30,000, Season of Discovery's
                 // near 500,000): Shank and Poised for rogues. ForeverDB's class spell list doesn't flag them.
-                if (id >= ForeverSpellIds) row.Badge = "New";
-                section.Rows.Add(row);
+                if (firstId >= ForeverSpellIds) row.Badge = "New";
+                ladder.Rows.Add(row);
             }
-            page.Sections.Add(section);
+            page.Sections.Add(ladder);
         }
 
         if (quests.Count > 0)
@@ -269,6 +272,8 @@ public static partial class ForeverDbImporter
             if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
             if (rc.IsNew) row.Badge = "New";
             row.Tag = SkillUpData.Text(rc.Spell);
+            if (SkillUpData.Instance.Recipes.TryGetValue(rc.Spell, out var up) && up.Grey > 0)
+                row.Marks = new List<int> { Math.Max(rc.Skill, 0), up.Yellow, (up.Yellow + up.Grey) / 2, up.Grey };
             if (rc.Skill <= 0 && row.Tag is not null) row.Sub = row.Sub is null ? "learning skill not known" : $"{row.Sub} · learning skill not known";
             return row;
         }
@@ -283,7 +288,7 @@ public static partial class ForeverDbImporter
             {
                 Title = title,
                 Aside = $"{Plural(list.Count, "recipe")} · skill {SkillSpan(list.Min(SkillOf), list.Max(SkillOf))}",
-                Kind = SectionKind.Loot,
+                Kind = SectionKind.SkillBars,
                 ShowFirst = 10,
             };
             foreach (var rc in list) section.Rows.Add(RecipeRow(rc));
@@ -299,7 +304,7 @@ public static partial class ForeverDbImporter
             {
                 Title = group.Key,
                 Aside = $"{Plural(list.Count, "recipe")} · skill {SkillSpan(list.Min(SkillOf), list.Max(SkillOf))}",
-                Kind = SectionKind.Loot,
+                Kind = SectionKind.SkillBars,
                 ShowFirst = 10,
             };
             foreach (var rc in list) section.Rows.Add(RecipeRow(rc));

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Text;
 using WowLookup.Core.Lua;
@@ -72,6 +73,13 @@ public static partial class ForeverDbImporter
         records.AddRange(BuildClasses(index));
         records.AddRange(BuildProfessions(index));
 
+        // Each entry's picture and quality, for search results and lists.
+        for (var i = 0; i < records.Count; i++)
+        {
+            var (icon, tone) = RecordLook(index, records[i]);
+            if (icon is not null || tone != 0) records[i] = records[i] with { Icon = icon, Tone = tone };
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report("Building pages");
         var pages = BuildPages(index, records);
@@ -101,6 +109,17 @@ public static partial class ForeverDbImporter
             yield return new EntityRecord(EntityKind.Instance, inst.Id, inst.Name, InstanceSubtitle(inst));
     }
 
+    /// <summary>The icon and quality an entry shows in search results: the same ones its page and rows use.</summary>
+    private static (string? Icon, int Tone) RecordLook(ForeverDbIndex x, EntityRecord r) => r.Kind switch
+    {
+        EntityKind.Item => (ItemIcon(r.Id), (int)ItemTone(x, r.Id)),
+        EntityKind.Npc => (PortraitData.IconFor(r.Id), 0),
+        EntityKind.Spell => (SpellIcon(x, r.Id), 0),
+        EntityKind.Class when ClassList().FirstOrDefault(c => c.Id == r.Id) is { Token.Length: > 0 } cls => (ClassIcon(cls.Token), 0),
+        EntityKind.Profession when ProfessionList.FirstOrDefault(p => p.Id == r.Id) is { Name: not null } prof => (ProfessionIcon(prof.Name), 0),
+        _ => (null, 0),
+    };
+
     internal static string InstanceSubtitle(InstanceData inst)
     {
         var kind = inst.Kind == "raid" ? "Raid" : "Dungeon";
@@ -125,6 +144,11 @@ public static partial class ForeverDbImporter
         foreach (var (id, name) in x.ItemNames)
         {
             var subtitle = ItemSubtitle(x.ItemFacts(id), x.Professions);
+            // A reward of quests for both sides would name just one of them ("From the quest Catching Wind", an
+            // Alliance quest, on a Horde player's Minor Troll's Blood Elixir): several are counted instead.
+            if (subtitle is not null && subtitle.Contains("From the quest ", StringComparison.Ordinal)
+                && x.RewardedBy.TryGetValue(id, out var rewardOf) && rewardOf.Distinct().Count() > 1)
+                subtitle = Regex.Replace(subtitle, @"From the quest .*$", $"A reward from {rewardOf.Distinct().Count()} quests");
             if (measured.TryGetValue(id, out var boss) && ItemFactSet.Parse(x.ItemFacts(id), x.Professions) is { DropSources: < GenericDropSources } dropFacts
                 && dropFacts.DropWithRate is not null)
                 subtitle = (dropFacts.IsNew ? "New in Forever · " : string.Empty) + $"Drops from {boss.Boss} ({Percent(boss.Chance)})"
