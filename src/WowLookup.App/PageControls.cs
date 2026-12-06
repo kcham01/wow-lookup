@@ -100,8 +100,9 @@ public sealed class RailButton : Button
 }
 
 /// <summary>
-/// Hovering an item anywhere shows its in-game tooltip. The tooltip is read from the item's page the first time it's
-/// hovered; an item with nothing to show gets no tooltip.
+/// Hovering a row anywhere shows a card: an item's or a spell's in-game tooltip, or a short card for a quest, a
+/// creature or an object. The card is read from the linked page the first time it's hovered; a row with nothing to
+/// show gets no tooltip.
 /// </summary>
 public static class ItemTip
 {
@@ -116,27 +117,29 @@ public static class ItemTip
     {
         if (d is not FrameworkElement element) return;
         element.ToolTipOpening -= Opening;
-        if (e.NewValue is not RowVm { IsItem: true })
+        if (e.NewValue is not RowVm { HasHover: true } row)
         {
             element.ClearValue(FrameworkElement.ToolTipProperty);
             return;
         }
         element.ToolTip = new ToolTip { Placement = PlacementMode.Mouse, HorizontalOffset = 14, VerticalOffset = 14 };
-        ToolTipService.SetInitialShowDelay(element, 250);
+        // Items show at once, like the game; the other cards wait a little so moving down a list doesn't flash them.
+        ToolTipService.SetInitialShowDelay(element, row.IsItem ? 250 : 550);
         ToolTipService.SetShowDuration(element, 60000);
         element.ToolTipOpening += Opening;
     }
 
     private static void Opening(object sender, ToolTipEventArgs e)
     {
-        if (sender is not FrameworkElement { ToolTip: ToolTip tip } element || GetRow(element)?.ItemTooltip is not { } content)
+        if (sender is not FrameworkElement { ToolTip: ToolTip tip } element || GetRow(element)?.HoverContent is not { } content)
         {
             e.Handled = true;
             return;
         }
         // The window's tooltip look, found from the row (a tooltip isn't in the window until it opens).
         if (tip.Style is null && element.TryFindResource("GameTooltip") is Style style) tip.Style = style;
-        if (tip.ContentTemplate is null && element.TryFindResource("TooltipCard") is DataTemplate template) tip.ContentTemplate = template;
+        var key = content is TooltipVm ? "TooltipCard" : "HoverCard";
+        if (element.TryFindResource(key) is DataTemplate template) tip.ContentTemplate = template;
         tip.Content = content;
     }
 }

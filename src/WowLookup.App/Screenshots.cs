@@ -126,6 +126,20 @@ internal static class Screenshots
                         File.AppendAllText(Path.Combine(outFolder, "tooltip-errors.txt"), name + ": " + ex + Environment.NewLine);
                     }
                 }
+
+                // The card a quest, creature or spell row shows when hovered (its picture given time to load).
+                if (vm.CurrentPage?.AllRows().FirstOrDefault(r => r.Link?.Kind is EntityKind.Quest or EntityKind.Npc or EntityKind.Spell && r.HoverContent is not null) is { } hoverRow)
+                {
+                    if (hoverRow.HoverContent is HoverCardVm { HasIcon: true } hover) await WaitFor(() => hover.HasIconImage, 8);
+                    try
+                    {
+                        SaveTooltip(window, hoverRow.HoverContent!, Path.Combine(outFolder, name + "-hover.png"));
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or ResourceReferenceKeyNotFoundException or System.Windows.Markup.XamlParseException)
+                    {
+                        File.AppendAllText(Path.Combine(outFolder, "tooltip-errors.txt"), name + ": " + ex + Environment.NewLine);
+                    }
+                }
             }
 
             // The class switch: a zone as a rogue sees it (other classes' quests left out), with the picker open.
@@ -183,12 +197,12 @@ internal static class Screenshots
     }
 
     /// <summary>An item's tooltip as it shows on hover.</summary>
-    private static void SaveTooltip(MainWindow window, TooltipVm tooltip, string path)
+    private static void SaveTooltip(MainWindow window, object tooltip, string path)
     {
         var card = new System.Windows.Controls.ContentControl
         {
             Content = tooltip,
-            ContentTemplate = (DataTemplate)window.FindResource("TooltipCard"),
+            ContentTemplate = (DataTemplate)window.FindResource(tooltip is TooltipVm ? "TooltipCard" : "HoverCard"),
         };
         var frame = new System.Windows.Controls.Border
         {

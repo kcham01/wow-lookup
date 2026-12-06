@@ -43,6 +43,42 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- A quest's, creature's or object's card when hovered: what it is, its name, its first sentence, a few facts -->
+        <DataTemplate x:Key="HoverCard" DataType="{x:Type vm:HoverCardVm}">
+            <StackPanel MinWidth="240" MaxWidth="340">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,11,0" VerticalAlignment="Top"
+                          Visibility="{Binding HasIconImage, Converter={StaticResource ShowWhenTrue}}">
+                        <Ellipse x:Name="Round" Fill="#FF46506B" />
+                        <Image Source="{Binding IconImage}" Stretch="UniformToFill" Margin="1.5" RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Clip>
+                                <EllipseGeometry Center="18.5,18.5" RadiusX="18.5" RadiusY="18.5" />
+                            </Image.Clip>
+                        </Image>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="#FF8B93A8" />
+                        <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Tags}" FontSize="12" Foreground="#FF8B93A8" TextWrapping="Wrap"
+                                   Visibility="{Binding HasTags, Converter={StaticResource ShowWhenTrue}}" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Text="{Binding Summary}" FontSize="13" TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"
+                           Visibility="{Binding HasSummary, Converter={StaticResource ShowWhenTrue}}" />
+                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="0,8,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:FactVm}">
+                            <DockPanel Margin="0,1">
+                                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="#FF8B93A8" Width="92" />
+                                <TextBlock Text="{Binding Value}" FontSize="12.5" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Click to open" FontSize="11" Foreground="#FF6B7388" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
         <!-- The game's dark blue tooltip box -->
         <Style x:Key="GameTooltip" TargetType="ToolTip">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -537,7 +573,7 @@
                 </Grid>
                 <Button Grid.Column="1" Style="{StaticResource RowButton}" Padding="10,8" IsEnabled="{Binding IsLink}" Margin="4,1,0,1"
                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                        CommandParameter="{Binding Link}">
+                        CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -709,7 +745,7 @@
         <DataTemplate x:Key="LadderRow" DataType="{x:Type vm:RowVm}">
             <Button Style="{StaticResource RowButton}" Padding="10,5" IsEnabled="{Binding IsLink}" HorizontalContentAlignment="Stretch"
                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                    CommandParameter="{Binding Link}">
+                    CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="200" />

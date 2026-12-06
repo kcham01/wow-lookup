@@ -562,6 +562,26 @@ public sealed class RowVm : ObservableObject
         }
     }
 
+    /// <summary>Hovering the row shows a card: an item's or spell's in-game tooltip, or a quest's, creature's or object's short card.</summary>
+    public bool HasHover => Row.Link?.Kind is EntityKind.Item or EntityKind.Spell or EntityKind.Quest or EntityKind.Npc or EntityKind.Object;
+
+    private object? _hover;
+    private bool _hoverRequested;
+
+    /// <summary>What hovering shows (a <see cref="TooltipVm"/> or a <see cref="HoverCardVm"/>), read from the linked page the first time.</summary>
+    public object? HoverContent
+    {
+        get
+        {
+            if (_hoverRequested || Row.Link is not { } link || !HasHover) return _hover;
+            _hoverRequested = true;
+            if (link.Kind == EntityKind.Item) return _hover = ItemTooltip;
+            if (_services.LoadPage(link) is not { } page) return null;
+            _hover = page.Tooltip is { Count: > 0 } lines ? new TooltipVm(lines) : new HoverCardVm(page, _services);
+            return _hover;
+        }
+    }
+
     public PageRow Row { get; }
     public string Text => Row.Text;
     public PageLink? Link => Row.Link;
@@ -802,4 +822,51 @@ public sealed class HeroMapVm : ObservableObject
     public bool HasImage => Image is not null;
 
     private async Task LoadAsync(MapImages maps) => Image = await maps.GetAsync(Map);
+}
+
+/// <summary>
+/// The card a quest, creature or object shows when hovered: what it is, its name, the page's first sentence and a few
+/// of its facts (level, zone, who gives it), so a glance answers most questions without opening the page.
+/// </summary>
+public sealed class HoverCardVm : ObservableObject
+{
+    private BitmapSource? _image;
+
+    public HoverCardVm(EntityPage page, PageServices services)
+    {
+        Kind = page.Kind switch { EntityKind.Npc => "NPC", _ => page.Kind.ToString() };
+        Title = page.Title;
+        TitleBrush = ToneBrushes.For(page.TitleTone);
+        Tags = string.Join(" · ", page.Tags.Select(t => t.Text).Take(3));
+        Summary = string.Concat(page.Summary.Where(t => t.Side is null || t.Side == services.Faction).Select(t => t.Text));
+        Facts = page.Facts.Where(f => f.Side is null || f.Side == services.Faction).Take(4).Select(f => new FactVm(f)).ToList();
+        if (page.Icon is { } icon) _ = LoadAsync(services.Icons, icon);
+        IsPortrait = page.Icon?.StartsWith("creature-display-", StringComparison.Ordinal) == true;
+        HasIcon = page.Icon is not null;
+    }
+
+    public bool HasIcon { get; }
+
+    public string Kind { get; }
+    public string Title { get; }
+    public Brush TitleBrush { get; }
+    public string Tags { get; }
+    public bool HasTags => Tags.Length > 0;
+    public string Summary { get; }
+    public bool HasSummary => Summary.Length > 0;
+    public IReadOnlyList<FactVm> Facts { get; }
+    public bool IsPortrait { get; }
+
+    public BitmapSource? IconImage
+    {
+        get => _image;
+        private set
+        {
+            if (SetProperty(ref _image, value)) OnPropertyChanged(nameof(HasIconImage));
+        }
+    }
+
+    public bool HasIconImage => _image is not null;
+
+    private async Task LoadAsync(IconLibrary icons, string icon) => IconImage = await icons.GetAsync(icon);
 }
