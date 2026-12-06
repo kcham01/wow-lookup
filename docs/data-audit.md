@@ -165,3 +165,33 @@ Found and still to fix (Step 4):
 - NPC and object pages list quest items twice ("Drops" and "Drops quest items"), sometimes with two different rates.
 - Linear quest chains are indented as if they branched (368 → 369 → 492).
 - Side lists (rare spawns, dungeons) don't show icons or portraits.
+
+## 2026-12-06 — Step 3: dungeons, raids, class, profession, map
+
+Checked Shadowfang Keep, Onyxia's Lair, Molten Core, Rogue, First Aid and Tirisfal's rares against CMaNGOS classic-db, the Forever client tables, Blizzard's raid overview and Warcraft Wiki.
+
+Fixed in the app:
+- **Boss loot was mostly world drops.** Rethilgore's "Gear" listed 23 items, but his own loot is 3 (Cell Keeper's Claws, Rugged Spaulders, Sorcerer Collar). The rest are world greens any level-20 mob drops.
+  - Boss tabs now list world drops apart, using CMaNGOS's world-drop loot tables per creature (tools/build_worlddrops.py, Data/WorldDrops.tsv.gz).
+  - Onyxia's tab: Aegis of Stormwind and 83 others come from the "Blue NPC Loot & Patterns" table she rolls. Her own loot is the 9 tier-2 helms, 4 epics, Shard of the Scale, Deathbringer and Vis'kag.
+- **Raid gear Forever hasn't seen went under "Other drops".** Lucifron's Felheart Gloves and the other tier pieces were affected, because "gear" meant ForeverDB's seen-gear table. It now also asks the item's class (weapon or armor) from the Forever client and QuestieDB.
+- **Onyxia's Lair was shown as open.** Blizzard's raid overview opens Barrow Deeps, Hyjal Summit and Onyxia's Lair together on 9 December. Raid pages now say "Opens 9 December". Onyxia's Lair also shows that the Drakefire Amulet must be in your bags, and its boss tab says the loot shown is Classic's (Blizzard keeps raid loot hidden until opening).
+- **Item lines used ForeverDB's old Classic rate.** Meteor Shard said "20%, Classic rate", while 31 Forever kills of Arugal give 45.2%. The measured boss rate now wins.
+- **Recipe skill-up colors.** These come from the Forever client's SkillLineAbility: TrivialSkillLineRankLow is yellow, High is grey, and green is halfway.
+  - Checked against Warcraft Wiki's First Aid table: Linen Bandage 30/45/60 and Runecloth Bandage 260/290/320 both match.
+  - Forever's new recipes with no learning skill are now placed where they turn yellow, not at 0.
+- **Forever's own class spells weren't flagged.** Shank and Poised (ids 1,328,825 and up) are now marked New. Classic spell ids stop near 30,000.
+- **Krethis Shadowspinner was listed as a Tirisfal rare.** All his Forever-seen spawns are in Silverpine. Classic's database puts one spawn a step over the border. Rares are now placed by Forever-seen spots first.
+- **Hubs named by coordinates.** "Elwynn Forest (76, 72)" now takes its main giver's name ("Guard Thomas").
+- The Rare fact no longer repeats "Type: Rare". A rank with one skill reads "skill 300", not "300–300".
+
+Checked and right:
+- Rogue ranks match Classic: Sinister Strike 1/6/14/22/30/38/46/54, Eviscerate to rank 9 at 60, Sap 10/28/48.
+- Shadowfang Keep's 8 bosses and levels match CMaNGOS (20, 22, 24, 24, 24, 25, 25, 26).
+- Onyxia's entrance is at 52.6, 76.8, and her attunement chain has 14 parts, unchanged in Forever (Blizzard).
+
+Open:
+- **Rogue axes.** The Forever client's SkillLineAbility and ForeverDB both give rogues one-handed axes. Classic rogues couldn't use them. Shown as Forever's.
+- **Meteor Shard's tooltip.** Our "Chance on hit" line says 90 Fire damage from Classic-marked data. Metaforge's Forever database says 42 (Classic 35). The tooltip already says those lines are Classic's; the number needs Forever's own item data.
+- **Head of Onyxia** has two versions (Horde 18422, Alliance 18423), and both show on her tab. The faction filter should hide the other side's.
+- **Some Forever-new Tirisfal "rares"** (Blightsculler, The Condemned One, Coldrasp, Decrepit Harvester) have 22–70 recorded spots. That's more like a patrol path or a common mob than a rare. Check them in game.
