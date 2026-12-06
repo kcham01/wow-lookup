@@ -232,6 +232,10 @@ public static partial class ForeverDbImporter
     /// <summary>The first spell id Forever gives its own new spells and recipes (First Aid's potions are 1,244,431 on).</summary>
     private const int ForeverSpellIds = 1_000_000;
 
+    /// <summary>"150–215", or "300" when every recipe in the group is learned at the same skill.</summary>
+    private static string SkillSpan(int lo, int hi) =>
+        lo == hi ? lo.ToString(CultureInfo.InvariantCulture) : $"{lo.ToString(CultureInfo.InvariantCulture)}–{hi.ToString(CultureInfo.InvariantCulture)}";
+
     private static EntityPage ProfessionPage(PageContext c, EntityRecord r)
     {
         var x = c.X;
@@ -278,7 +282,7 @@ public static partial class ForeverDbImporter
             var section = new PageSection
             {
                 Title = title,
-                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(SkillOf)}–{list.Max(SkillOf)}",
+                Aside = $"{Plural(list.Count, "recipe")} · skill {SkillSpan(list.Min(SkillOf), list.Max(SkillOf))}",
                 Kind = SectionKind.Loot,
                 ShowFirst = 10,
             };
@@ -294,7 +298,7 @@ public static partial class ForeverDbImporter
             var section = new PageSection
             {
                 Title = group.Key,
-                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(SkillOf)}–{list.Max(SkillOf)}",
+                Aside = $"{Plural(list.Count, "recipe")} · skill {SkillSpan(list.Min(SkillOf), list.Max(SkillOf))}",
                 Kind = SectionKind.Loot,
                 ShowFirst = 10,
             };

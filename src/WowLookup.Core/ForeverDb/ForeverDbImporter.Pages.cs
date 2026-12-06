@@ -671,7 +671,9 @@ public static partial class ForeverDbImporter
         if (x.Rares.TryGetValue(r.Id, out var rare))
         {
             var label = RareLabel(rare);
-            page.Facts.Add(new PageFact { Label = "Rare", Value = label.Length > "Rare · ".Length ? label["Rare · ".Length..] : "yes" });
+            // "Type: Rare" and "Level: 8" already say what ForeverDB's rare label would ("Rare: level 8").
+            if (!page.Facts.Any(f => f.Label == "Type"))
+                page.Facts.Add(new PageFact { Label = "Rare", Value = label.Length > "Rare · ".Length ? label["Rare · ".Length..] : "yes" });
             var lo = ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 7));
             var hi = ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 8));
             if (lo > 0) page.Facts.Add(new PageFact { Label = "Respawn", Value = hi > lo ? $"{Duration(lo)} to {Duration(hi)}" : Duration(lo) });
@@ -1519,6 +1521,11 @@ public static partial class ForeverDbImporter
             var section = new PageSection { Title = "Rare spawns", Side = true, ShowFirst = 10 };
             foreach (var id in rares.Distinct().OrderBy(id => x.Rares.TryGetValue(id, out var f) ? ForeverDbIndex.ParseInt(ForeverDbIndex.At(f, 1)) : 0))
             {
+                // ForeverDB's rare list by map can name a rare of the next zone (Krethis Shadowspinner, Silverpine
+                // Forest, under Tirisfal Glades): one whose spawns seen in Forever are all on other maps is left out.
+                // Spots seen in Forever decide; Classic's database puts his one spawn a step over the border.
+                if (x.NpcSpots.TryGetValue(id, out var spots) && spots.Where(s => s.Source == Source.Forever).ToList() is { Count: > 0 } seen
+                    && seen.All(s => s.Spot.Map != r.Id)) continue;
                 var row = c.Row(EntityKind.Npc, id);
                 if (x.Rares.TryGetValue(id, out var rare) && ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 1)) is > 0 and var lo)
                     row.Detail = LevelRange(lo, ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 2)));
