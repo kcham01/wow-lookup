@@ -1,0 +1,1062 @@
+== 10-quest-65: The Defias Brotherhood
+[Steps] What to do: 2 rows, 2 visible
+    Gryan Stoutmantle | Westfall · 56.3, 47.5 |  | Seen in Forever
+    Wiley the Black | Redridge Mountains · 21.5, 45.3 |  | Seen in Forever
+[Progress] Quest chain: 8 rows, 8 visible
+    The Defias Brotherhood |  | Level 18 · Westfall | this quest
+    The Defias Brotherhood |  | Level 18 · Redridge Mountains | needs this quest
+    The Defias Brotherhood |  | Level 18 · Westfall | needs the quest above
+    The Defias Brotherhood |  | Level 18 · Stormwind City | needs the quest above
+    The Defias Brotherhood |  | Level 18 · Westfall | needs the quest above
+    The Defias Brotherhood |  | Level 18 · Westfall | needs the quest above
+    Red Silk Bandanas |  | Level 17 · Westfall | needs the quest above
+    The Defias Brotherhood |  | Level 22 · Westfall | needs the quest above
+== 11-quest-7: Kobold Camp Cleanup
+[Steps] What to do: 1 rows, 1 visible
+    Kobold Vermin | Elwynn Forest · 11 spawns | ×10 | QuestieDB
+[List] Quest text: 0 rows, 0 visible
+== 12-quest-314: Protecting the Herd
+[Loot] Choose one reward: 3 rows, 3 visible
+    Rancher's Trousers | Cloth legs |  | 
+    Soft Leather Tunic | Leather chest · not offered to Priest |  | 
+    Coldridge Hammer | Two-handed mace · not offered to Priest |  | 
+[Steps] What to do: 1 rows, 1 visible
+    Fang of Vagash | From Vagash (100%) |  | ForeverDB players
+[Advice] Advice: 2 rows, 2 visible
+    Kite Vagash down to the Dun Morogh Mountaineer south of the ranch. Make sure you do 51%+ damage to him. | RestedXP guides |  | 
+    Kite him to the guard south of the ranch. Make sure you do 51%+ damage to him. | RestedXP guides |  | 
+== 13-instance-33: Shadowfang Keep
+[Tabs] Bosses: 0 rows, 0 visible
+[List] Quests · Horde: 3 rows, 3 visible
+    Deathstalkers in Shadowfang |  | 25 | 
+    The Book of Ur |  | 26 | 
+    Arugal Must Die |  | 27 | 
+[List] Quests · Both sides: 1 rows, 1 visible
+    The Orb of Soran'ruk | Warlock | 25 | 
+== 14-zone-1436: Westfall
+[List] Sentinel Hill: 1 rows, 1 visible
+    Skychaser the Elder |  | 60 | 
+[List] Westfall Lighthouse: 3 rows, 3 visible
+    Keeper of the Flame |  | 16 | 
+    The Coast Isn't Clear |  | 19 | 
+    The Coastal Menace |  | 20 | 
+[List] Elsewhere in Westfall: 6 rows, 6 visible
+    Captain Sander's Hidden Treasure | chain of 4 | 16 | 
+    Captain Sander's Hidden Treasure | chain of 4 | 16 | 
+    Captain Sander's Hidden Treasure | chain of 4 | 16 | 
+    Captain Sander's Hidden Treasure | chain of 4 | 16 | 
+    Bewitchments and Glamours |  | 20 | 
+    Craftsman's Writ: Heavy Leather Ball |  | 60 | 
+[List] Dungeon: 1 rows, 1 visible
+    Deadmines |  | 17–26 | 
+[List] Rare spawns: 7 rows, 7 visible
+    Master Digger |  | 15 | 
+    Slark |  | 15 | 
+    Sergeant Brashclaw |  | 18 | 
+    Brack |  | 19 | 
+    Leprithus |  | 19 | 
+    Foe Reaper 4000 |  | 20 | 
+    Vultros |  | 26 | 
+== 15-item-6633: Butcher's Slicer
+[List] Dropped by bosses: 1 rows, 1 visible
+    Razorclaw the Butcher | Shadowfang Keep · levels 20–30 | 32.3% over 31 kills | Seen in Forever
+[Chips] Who can use it: 6 rows, 6 visible
+    Warrior |  |  | 
+    Paladin |  |  | 
+    Hunter |  |  | 
+    Rogue |  |  | 
+    Mage |  |  | 
+    Warlock |  |  | 
+== 16-item-60: Layered Tunic
+[Chips] Who can use it: 6 rows, 6 visible
+    Warrior |  |  | 
+    Paladin |  |  | 
+    Hunter |  |  | 
+    Rogue |  |  | 
+    Shaman |  |  | 
+    Druid |  |  | 
+== 17-npc-3886: Razorclaw the Butcher
+[Loot] Drops: 23 rows, 23 visible
+    Butcher's Cleaver | One-hand axe | 45.2% over 31 kills | Seen in Forever
+    Butcher's Slicer | One-hand sword | 32.3% over 31 kills | Seen in Forever
+    Wool Cloth | Cloth | 29% over 31 kills | Seen in Forever
+    Bloody Apron | Cloth chest | 22.6% over 31 kills | Seen in Forever
+    Linen Cloth | Cloth | 16.1% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 12.9% over 31 kills | Seen in Forever
+    Medium Leather | Leather | 12.9% over 31 kills | Seen in Forever
+    Spongy Morel | Food and drink | 9.68% over 31 kills | Seen in Forever
+    Plans: Protector's Chain Leggings | Blacksmithing plans | 6.45% over 31 kills | Seen in Forever
+    Plans: Acolyte's Chain Leggings | Blacksmithing plans | 6.45% over 31 kills | Seen in Forever
+    Pattern: Filigreed Shadow Leggings | Tailoring pattern | 6.45% over 31 kills | Seen in Forever
+    Moss Agate | Trade goods | 6.45% over 31 kills | Seen in Forever
+    Light Hide | Leather | 6.45% over 31 kills | Seen in Forever
+    Light Leather | Leather | 6.45% over 31 kills | Seen in Forever
+    Silk Cloth | Cloth | 6.45% over 31 kills | Seen in Forever
+    Pattern: Defender's Leather Pants | Leatherworking pattern | 5.56% over 18 kills | Seen in Forever
+    Plans: Silvered Bronze Shoulders | Blacksmithing plans | 5.56% over 18 kills | Seen in Forever
+    Healing Potion | Potion | 3.23% over 31 kills | Seen in Forever
+    Scroll of Strength | Scroll | 3.23% over 31 kills | Seen in Forever
+    Scroll of Spirit II | Scroll | 3.23% over 31 kills | Seen in Forever
+    Mutton Chop | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Pattern: Filigreed Pristine Leggings | Tailoring pattern | chance unknown | Seen in Forever
+    Sharp Claw | Trade goods | chance unknown | Seen in Forever
+[Loot] World drops: 26 rows, 26 visible
+    Cedar Walking Stick | Staff | 12.9% over 31 kills | Seen in Forever
+    Fortified Cloak | Back | 6.45% over 31 kills | Seen in Forever
+    Inscribed Leather Gloves | Leather hands | 5.56% over 18 kills | Seen in Forever
+    Medicine Staff | Staff | 5.56% over 18 kills | Seen in Forever
+    Opaque Wand | Wand | 5.56% over 18 kills | Seen in Forever
+    Scouting Gloves | Leather hands | 5.56% over 18 kills | Seen in Forever
+    Seer's Fine Stein | Held in off hand | 5.56% over 18 kills | Seen in Forever
+    Laced Mail Pants | Mail legs | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Shoulderpads | Mail shoulder | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Vest | Mail chest | 3.23% over 31 kills | Seen in Forever
+    Canvas Shoulderpads | Cloth shoulder | 3.23% over 31 kills | Seen in Forever
+    Brocade Shoes | Cloth feet | 3.23% over 31 kills | Seen in Forever
+    Brocade Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Brocade Pants | Cloth legs | 3.23% over 31 kills | Seen in Forever
+    Brocade Shoulderpads | Cloth shoulder | 3.23% over 31 kills | Seen in Forever
+    Brocade Vest | Cloth chest | 3.23% over 31 kills | Seen in Forever
+    Patched Leather Gloves | Leather hands | 3.23% over 31 kills | Seen in Forever
+    Blunt Claymore | Two-handed sword | 3.23% over 31 kills | Seen in Forever
+    Battered Mallet | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Stock Shortsword | Main-hand sword | 3.23% over 31 kills | Seen in Forever
+    Standard Claymore | Two-handed sword | 3.23% over 31 kills | Seen in Forever
+    Wooden Maul | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Warped Blade | Main-hand sword | 3.23% over 31 kills | Seen in Forever
+    Bludgeoning Cudgel | Main-hand mace | 3.23% over 31 kills | Seen in Forever
+    Simple Buckler | Shield | 3.23% over 31 kills | Seen in Forever
+    Mishandled Recurve Bow | Bow | chance unknown | Seen in Forever
+[Loot] Also seen dropping: 8 rows, 8 visible
+    Shadowfang | Main-hand sword | 0.02% | Classic data
+    Witching Stave | Staff | 0.02% | Classic data
+    Assassin's Blade | One-hand dagger | 0.02% | Classic data
+    Mindthrust Bracers | Cloth wrist | 0.02% | Classic data
+    Duskbringer | Two-handed sword | 0.02% | Classic data
+    Necrology Robes | Cloth chest | 0.02% | Classic data
+    Guillotine Axe | Main-hand axe | 0.02% | Classic data
+    Blueprint: Tanning Rack | Leatherworking pattern | chance unknown | ForeverDB players
+== 18-npc-234: Gryan Stoutmantle
+[List] Where to find: 2 rows, 2 visible
+    Westfall |  | 56.3, 47.5 | Seen in Forever
+    Westfall |  | 56.3, 47.6 | Seen in Forever
+== 19-class-1: Warrior
+[Ladder] Spells: 32 rows, 25 visible
+    Battle Shout |  | 7 ranks · 1–60 | 
+    Battle Stance |  | level 1 | 
+    Heroic Strike |  | 9 ranks · 1–60 | 
+    Charge |  | 3 ranks · 4–46 | 
+    Rend |  | 7 ranks · 4–60 | 
+    Thunder Clap |  | 6 ranks · 6–58 | 
+    Hamstring |  | 3 ranks · 8–54 | 
+    Bloodrage |  | level 10 | 
+    Defensive Stance | one rank from the quest Path of Defense | level 10 | 
+    Sunder Armor | one rank from the quest Path of Defense | 5 ranks · 10–58 | 
+    Taunt | one rank from the quest Path of Defense | level 10 | 
+    Overpower |  | 4 ranks · 12–60 | 
+    Shield Bash |  | 3 ranks · 12–52 | 
+    Demoralizing Shout |  | 5 ranks · 14–54 | 
+    Revenge |  | 6 ranks · 14–60 | 
+    Tactical Mastery |  | level 14 | 
+    Mocking Blow |  | 5 ranks · 16–56 | 
+    Shield Block |  | level 16 | 
+    Disarm |  | level 18 | 
+    Cleave |  | 5 ranks · 20–60 | 
+    Retaliation |  | level 20 | 
+    Slam |  | 5 ranks · 20–54 | 
+    Intimidating Shout |  | level 22 | 
+    Execute |  | 5 ranks · 24–56 | 
+    Challenging Shout |  | level 26 | 
+[List] Class quests: 57 rows, 10 visible
+    Simple Parchment | Durotar · Horde | 1 | 
+    Simple Tablet | Durotar · Horde | 1 | 
+    Simple Note | Mulgore · Horde | 1 | 
+    Simple Scroll | Tirisfal Glades · Horde | 1 | 
+    A Gently Shaken Gift | Orgrimmar | 1 | 
+    The Warrior's Path | Zephras Isle | 2 | 
+    Vile Familiars | Durotar · Horde | 4 | 
+    Path of Defense | The Barrens · Horde | 10 | 
+    Thun'grim Firegaze | The Barrens · Horde | 10 | 
+    Forged Steel | The Barrens · Horde | 10 | 
+[Chips] Armor: 5 rows, 5 visible
+    Cloth |  |  | 
+    Leather |  |  | 
+    Mail |  |  | 
+    Plate |  | from level 40 | 
+    Shield |  |  | 
+[Chips] Weapons: 14 rows, 14 visible
+    Axe |  |  | 
+    Bow |  |  | 
+    Crossbow |  |  | 
+    Dagger |  |  | 
+    Fist weapon |  |  | 
+    Gun |  |  | 
+    Mace |  |  | 
+    Polearm |  | from level 20 | 
+    Staff |  |  | 
+    Sword |  |  | 
+    Thrown |  |  | 
+    Two-handed axe |  |  | 
+    Two-handed mace |  |  | 
+    Two-handed sword |  |  | 
+== 20-profession-165: Leatherworking
+[Switch] Recipes: 0 rows, 0 visible
+== 21-directory-1: Zones
+[List] Eastern Kingdoms: 19 rows, 19 visible
+    Tirisfal Glades |  | 4–11 | 
+    Silverpine Forest |  | 11–18 | 
+    Redridge Mountains | Contested | 15–26 | 
+    Duskwood | Contested | 20–30 | 
+    Wetlands | Contested | 21–30 | 
+    Hillsbrad Foothills | Contested | 22–32 | 
+    Alterac Mountains | Contested | 31–40 | 
+    Stranglethorn Vale | Contested | 33–46 | 
+    Arathi Highlands | Contested | 34–40 | 
+    Swamp of Sorrows | Contested | 35–44 | 
+    Badlands | Contested | 37–43 | 
+    Riverglades | Contested | 38–45 | 
+    The Hinterlands | Contested | 43–50 | 
+    Blasted Lands | Contested | 47–59 | 
+    Searing Gorge | Contested | 47–50 | 
+    Burning Steppes | Contested | 52–59 | 
+    Western Plaguelands | Contested | 53–59 | 
+    Eastern Plaguelands | Contested | 55–60 | 
+    Deadwind Pass | Contested | 56–60 | 
+[List] Kalimdor: 18 rows, 18 visible
+    Mulgore |  | 3–10 | 
+    Durotar |  | 4–10 | 
+    The Barrens |  | 13–22 | 
+    Stonetalon Mountains | Contested | 18–27 | 
+    Ashenvale | Contested | 20–29 | 
+    Thousand Needles | Contested | 26–35 | 
+    Desolace | Contested | 33–39 | 
+    Dustwallow Marsh | Contested | 35–43 | 
+    Shen'dralas | Contested | 40–45 | 
+    Feralas | Contested | 43–50 | 
+    Tanaris | Contested | 44–50 | 
+    Azshara | Contested | 50–57 | 
+    Moonglade | Contested | 51–60 | 
+    Un'Goro Crater | Contested | 51–55 | 
+    Felwood | Contested | 52–55 | 
+    Winterspring | Contested | 53–60 | 
+    Mount Hyjal | Contested | 56–60 | 
+    Silithus | Contested | 57–60 | 
+[List] Elsewhere: 1 rows, 1 visible
+    Zephras Isle |  | 1–12 | 
+[List] Cities: 3 rows, 3 visible
+    Orgrimmar |  |  | 
+    Thunder Bluff |  |  | 
+    Undercity |  |  | 
+[List] Alliance zones: 9 rows, 9 visible
+    Elwynn Forest |  | 2–10 | 
+    Dun Morogh |  | 3–10 | 
+    Teldrassil |  | 4–10 | 
+    Westfall |  | 10–17 | 
+    Loch Modan |  | 11–18 | 
+    Darkshore |  | 12–19 | 
+    Darnassus | City |  | 
+    Ironforge | City |  | 
+    Stormwind City | City |  | 
+== 22-directory-2: Dungeons
+[List] Levels 10–29: 12 rows, 12 visible
+    Ragefire Chasm | Orgrimmar · 4 bosses | 13–18 | 
+    The Hall of Thanes | Ironforge · 4 bosses | 13–20 | 
+    Ruins of Lordaeron | Tirisfal Glades · 7 bosses | 15–22 | 
+    Wailing Caverns | The Barrens · 8 bosses | 15–24 | 
+    Deadmines | Westfall · 8 bosses | 17–26 | 
+    Shadowfang Keep | Silverpine Forest · 8 bosses | 20–30 | 
+    Blackfathom Deeps | Ashenvale · 7 bosses | 24–32 | 
+    Stormwind Stockade | Stormwind City · 5 bosses | 24–32 | 
+    Excavation Site: Wetlands | Wetlands · 4 bosses | 26–33 | 
+    City of Dalaran | Alterac Mountains · 9 bosses | 28–35 | 
+    Gnomeregan | Dun Morogh · 5 bosses | 29–38 | 
+    Razorfen Kraul | The Barrens · 6 bosses | 29–38 | 
+[List] Levels 30–44: 6 rows, 6 visible
+    Scarlet Monastery | Tirisfal Glades · 7 bosses | 30–38 | 
+    The Drowned City | Stranglethorn Vale · Bosses not known yet | 35–40 | 
+    Razorfen Downs | The Barrens · 6 bosses | 37–46 | 
+    Krol'dok Stronghold | Riverglades · Bosses not known yet | 40–45 | 
+    Uldaman | Badlands · 8 bosses | 41–51 | 
+    Zul'Farrak | Tanaris · 8 bosses | 44–54 | 
+[List] Levels 45–59: 10 rows, 10 visible
+    Maraudon | Desolace · 8 bosses | 46–55 | 
+    Alcaz Prison | Dustwallow Marsh · Bosses not known yet | 48–53 | 
+    Sunken Temple | Swamp of Sorrows · 8 bosses | 50–60 | 
+    Blackrock Depths | Searing Gorge · 21 bosses | 52–60 | 
+    Dire Maul | Feralas · 19 bosses | 54–60 | 
+    Blackmaw Hold | Azshara · Bosses not known yet | 55–60 | 
+    Blackrock Spire | Burning Steppes · 14 bosses | 55–60 | 
+    Scholomance | Western Plaguelands · 14 bosses | 58–60 | 
+    Stratholme | Eastern Plaguelands · 19 bosses | 58–60 | 
+    The Shaper's Terrace | Un'Goro Crater · Bosses not known yet | 58–60 | 
+== 23-spell-2149: Handstitched Leather Boots
+[Loot] Makes: 1 rows, 1 visible
+    Handstitched Leather Boots | Leather feet |  | 
+[Loot] Reagents: 2 rows, 2 visible
+    Light Leather | Leather | ×2 | 
+    Coarse Thread | Cloth | ×1 | sold by vendors
+== 24-quest-92745: The State of the Mines
+[Steps] What to do: 2 rows, 2 visible
+    Kobold Digger | Westfall · 5 spawns |  | QuestieDB
+    Riverpaw Miner | Westfall · 8 spawns |  | QuestieDB
+== 25-item-19019: Thunderfury, Blessed Blade of the Windseeker
+[List] Quest reward: 1 rows, 1 visible
+    Rise, Thunderfury! |  | Level 60 | 
+[Chips] Who can use it: 6 rows, 6 visible
+    Warrior |  |  | 
+    Paladin |  |  | 
+    Hunter |  |  | 
+    Rogue |  |  | 
+    Mage |  |  | 
+    Warlock |  |  | 
+== 26-directory-3: Classes
+[List] Classes: 9 rows, 9 visible
+    Druid | 190 spells and ranks |  | 
+    Hunter | 122 spells and ranks |  | 
+    Mage | 157 spells and ranks |  | 
+    Paladin | 140 spells and ranks |  | 
+    Priest | 207 spells and ranks |  | 
+    Rogue | 90 spells and ranks |  | 
+    Shaman | 164 spells and ranks |  | 
+    Warlock | 146 spells and ranks |  | 
+    Warrior | 98 spells and ranks |  | 
+== 27-directory-4: Professions
+[List] Crafting: 6 rows, 6 visible
+    Alchemy |  | 196 recipes | 
+    Blacksmithing |  | 506 recipes | 
+    Enchanting |  | 262 recipes | 
+    Engineering |  | 275 recipes | 
+    Leatherworking |  | 593 recipes | 
+    Tailoring |  | 470 recipes | 
+[List] Gathering: 3 rows, 3 visible
+    Herbalism |  | 3 recipes | 
+    Mining |  | 18 recipes | 
+    Skinning |  | 3 recipes | 
+[List] Secondary: 3 rows, 3 visible
+    Cooking |  | 132 recipes | 
+    First Aid |  | 31 recipes | 
+    Fishing |  | 3 recipes | 
+== 28-quest-367: A New Plague
+[Loot] Rewards: 1 rows, 1 visible
+    Minor Troll's Blood Elixir | Elixir | ×3 | 
+[Steps] What to do: 2 rows, 2 visible
+    Apothecary Johaan | Tirisfal Glades · 59.5, 52.3 |  | Seen in Forever
+    Darkhound Blood |  | ×5 | ForeverDB players
+[Advice] Advice: 1 rows, 1 visible
+    Avoid the Cursed Darkhounds. They are higher level. | RestedXP guides |  | 
+[Progress] Quest chain: 4 rows, 4 visible
+    A New Plague |  | Level 6 · Tirisfal Glades | this quest
+    A New Plague |  | Level 9 · Tirisfal Glades | needs this quest
+    A New Plague |  | Level 11 · Tirisfal Glades | needs the quest above
+    A New Plague |  | Level 11 · Tirisfal Glades | needs the quest above
+== 29-zone-1420: Tirisfal Glades
+[List] Deathknell: 23 rows, 6 visible
+    A Difficult Path | Paladin · chain of 6 | 1 | 
+    Encrypted Scroll | Rogue · chain of 3 | 1 | 
+    Glyphic Scroll | Mage · chain of 3 | 1 | 
+    Hallowed Scroll | Priest · chain of 3 | 1 | 
+    Rude Awakening | chain of 3 | 1 | 
+    Simple Scroll | Warrior · chain of 3 | 1 | 
+[List] Brill: 45 rows, 6 visible
+    Garments of Darkness | Priest | 4 | 
+    A New Plague | 4 parts · chain of 4 | 6–11 | 
+    A Putrid Task |  | 6 | 
+    Camping 101 | 12 quests: Alchemy, Blacksmithing, Cooking, Enchanting … | 6 | 
+    Discipline | chain of 6 | 6 | 
+    Doom Weed | chain of 3 | 6 | 
+[List] The Undercity: 9 rows, 6 visible
+    Return to the Magistrate | chain of 3 | 9 | 
+    Hides for the Forsaken |  | 11 | 
+    Rear Guard Patrol |  | 11 | 
+    Rear Guard Patrol |  | 13 | 
+    Bandarion Keep | chain of 3 | 12 | 
+    Remnants of War |  | 12 | 
+[List] Bandarion Keep: 21 rows, 6 visible
+    Making Repairs | Paladin | 11 | 
+    Murlocs at the Gates | Paladin · chain of 3 | 11 | 
+    Touring the Grounds | Paladin · chain of 3 | 11 | 
+    A Lesson in Divinity | Paladin · chain of 8 | 12 | 
+    A Lesson in Divinity | Paladin · chain of 8 | 12 | 
+    A Lesson in Divinity | Paladin · chain of 8 | 12 | 
+[List] The Bulwark: 8 rows, 6 visible
+    Scarlet Diversions | chain of 21 | 53 | 
+    Target | 4 quests: Felstone Field, Dalson's Tears, Writhing Haunt, Gahrron's Withering | 53–58 | 
+    The Scourge Cauldrons | chain of 14 | 53 | 
+    A Cousin Abroad |  | 55 | 
+    A Plague Upon Thee | chain of 3 | 55 | 
+    All Along the Watchtowers | chain of 11 | 56 | 
+[List] Elsewhere in Tirisfal Glades: 17 rows, 6 visible
+    A Rogue's Deal | 2 parts | 5 | 
+    Gordo's Task | chain of 3 | 5 | 
+    A Letter Undelivered |  | 7 | 
+    Fields of Grief |  | 7 | 
+    Seeking Refuge |  | 7 | 
+    Candles of Beckoning | chain of 6 | 10 | 
+[List] Quest hubs: 5 rows, 5 visible
+    Deathknell |  | 2–4 | 
+    Brill |  | 6–10 | 
+    The Undercity |  | 11–12 | 
+    Bandarion Keep |  | 12 | 
+    The Bulwark |  | 55–60 | 
+[List] Dungeons and raids: 2 rows, 2 visible
+    Ruins of Lordaeron |  | 15–22 | 
+    Scarlet Monastery |  | 30–38 | 
+[List] Rare spawns: 13 rows, 10 visible
+    Lost Soul |  | 6–7 | 
+    Decrepit Harvester |  | 8 | 
+    Farmer Solliden |  | 8 | 
+    Tormented Spirit |  | 8–9 | 
+    Bayne |  | 10 | 
+    Blightsculler |  | 10 | 
+    Muad |  | 10 | 
+    The Condemned One |  | 11 | 
+    Coldrasp |  | 12 | 
+    Deeb |  | 12 | 
+== 30-npc-1547: Decrepit Darkhound
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 77 spawns · most around 40.8, 45.0 |  | 
+[Loot] Wanted for quests: 2 rows, 2 visible
+    Darkhound Blood ×5 for A New Plague | Level 6 · Tirisfal Glades · Horde | 54.9% | ForeverDB players
+    Darkhound Hide for Hides for the Forsaken | Level 11 · Tirisfal Glades · Horde · New in Forever | 51.7% | ForeverDB players
+[Loot] Other drops: 1 rows, 1 visible
+    Red Woolen Bag | Bag | chance unknown | ForeverDB players
+[List] Other darkhounds here: 2 rows, 2 visible
+    Cursed Darkhound |  | 7–8 | 
+    Ravenous Darkhound |  | 9–10 | 
+== 31-profession-164: Blacksmithing
+[Switch] Recipes: 0 rows, 0 visible
+== 32-directory-5: Raids
+[List] In Forever: 3 rows, 3 visible
+    Barrow Deeps | Mount Hyjal, Winterspring and Blackmaw Hold · 10 players · 8 bosses · Opens 9 December | 60 | 
+    Hyjal Summit | Mount Hyjal · 20 players · 13 bosses · Opens 9 December | 60 | 
+    Onyxia's Lair | Dustwallow Marsh · 1 boss · 40 players · Opens 9 December | 60 | 
+[List] Not in Forever yet: 6 rows, 6 visible
+    Ahn'Qiraj Temple | Silithus · 9 bosses · 40 players | 60 | 
+    Blackwing Lair | Burning Steppes · 8 bosses · 40 players | 60 | 
+    Molten Core | Burning Steppes · 10 bosses · 40 players | 60 | 
+    Naxxramas | Eastern Plaguelands · 15 bosses · 40 players | 60 | 
+    Ruins of Ahn'Qiraj | Silithus · 6 bosses · 20 players | 60 | 
+    Zul'Gurub | Stranglethorn Vale · 10 bosses · 20 players | 60 | 
+== 33-item-117: Tough Jerky
+[List] Quest reward: 1 rows, 1 visible
+    Break a Few Eggs |  | Level 8 · Durotar · Horde | 
+[List] Drops in the world: 1 rows, 1 visible
+    Frostmane Troll Whelp |  | chance unknown | ForeverDB players
+[List] Sold by: 3 rows, 3 visible
+    Barkeep Morag | Level 13 | 25c for 5 | Orgrimmar
+    Borstan | Level 30 | 25c for 5 | Orgrimmar
+    Calandrath | Level 54 | 25c for 5 | Silithus
+== 34-item-2858: Darkhound Blood
+[List] Needed for quests: 1 rows, 1 visible
+    A New Plague |  | ×5 | Level 6 · Tirisfal Glades · Horde
+[List] Drops from: 4 rows, 4 visible
+    Decrepit Darkhound | Level 5–6 | 54.9% over 339 corpses | ForeverDB players
+    Cursed Darkhound | Level 7–8 | 52.4% over 252 corpses | ForeverDB players
+    Ravenous Darkhound | Level 9–10 | 35% | Classic data
+    Crazed Darkhound |  |  | QuestieDB
+== 35-quest-4021: Counterattack!
+[Steps] What to do: 2 rows, 2 visible
+    Regthar Deathgate | The Barrens · 45.3, 28.4 |  | Seen in Forever
+    Piece of Krom'zar's Banner | From Krom'zar's Banner |  | QuestieDB
+[Advice] Advice: 2 rows, 2 visible
+    Be careful! He is a strong elite and is guarded by at least two Kolkar mobs. | RestedXP guides |  | 
+    It can take up to 3 minutes until he spawns. | RestedXP guides |  | 
+[Progress] Quest chain: 4 rows, 4 visible
+    Kolkar Leaders |  | Level 16 · The Barrens | required
+    Verog the Dervish |  | Level 18 · The Barrens | required
+    Hezrul Bloodmark |  | Level 19 · The Barrens | required
+    Counterattack! |  | Level 20 · The Barrens | this quest
+== 36-npc-448: Hogger
+[List] Where to find: 1 rows, 1 visible
+    Elwynn Forest | 5 spawns · most around 25.8, 89.8 |  | 
+[Loot] Wanted for quests: 1 rows, 1 visible
+    Gold Pickup Schedule, which starts The Collector | Level 10 · Elwynn Forest · Alliance | 2% | Classic data
+== 38-npc-1518: Apothecary Johaan
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades |  | 59.5, 52.3 | Seen in Forever
+[List] Starts quests: 6 rows, 6 visible
+    A New Plague |  |  | Level 6 · Tirisfal Glades · Horde
+    Fields of Grief |  |  | Level 7 · Tirisfal Glades · Horde
+    A New Plague |  |  | Level 9 · Tirisfal Glades · Horde
+    Delivery to Silverpine Forest |  |  | Level 10 · Tirisfal Glades · Horde
+    A New Plague |  |  | Level 11 · Tirisfal Glades · Horde
+    A New Plague |  |  | Level 11 · Tirisfal Glades · Horde
+[List] Ends quests: 4 rows, 4 visible
+    A New Plague |  |  | Level 6 · Tirisfal Glades · Horde
+    Fields of Grief |  |  | Level 7 · Tirisfal Glades · Horde
+    A New Plague |  |  | Level 9 · Tirisfal Glades · Horde
+    A New Plague |  |  | Level 11 · Tirisfal Glades · Horde
+== 39-npc-1548: Cursed Darkhound
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 120 spawns · most around 72.6, 32.6 |  | 
+[Loot] Wanted for quests: 3 rows, 3 visible
+    Darkhound Hide for Hides for the Forsaken | Level 11 · Tirisfal Glades · Horde · New in Forever | 72.7% | ForeverDB players
+    Darkhound Blood ×5 for A New Plague | Level 6 · Tirisfal Glades · Horde | 52.4% | ForeverDB players
+    A Letter to Yvette, which starts A Letter Undelivered | Level 7 · Tirisfal Glades · Horde | 2.5% | Classic data
+[Loot] Other drops: 2 rows, 2 visible
+    Stringy Wolf Meat | Meat | chance unknown | ForeverDB players
+    Beatstick | Two-handed mace | chance unknown | ForeverDB players
+[List] Other darkhounds here: 2 rows, 2 visible
+    Decrepit Darkhound |  | 5–6 | 
+    Ravenous Darkhound |  | 9–10 | 
+== 40-npc-1549: Ravenous Darkhound
+[List] Where to find: 2 rows, 2 visible
+    Tirisfal Glades | 32 spawns · most around 85.1, 44.0 |  | 
+    Western Plaguelands | 10 spawns · most around 33.5, 27.5 |  | 
+[Loot] Wanted for quests: 1 rows, 1 visible
+    Darkhound Blood ×5 for A New Plague | Level 6 · Tirisfal Glades · Horde | 35% | Classic data
+[Loot] Other drops: 1 rows, 1 visible
+    Gray Fur Booties | Leather feet | 4.18% | Classic data
+[List] Other darkhounds here: 2 rows, 2 visible
+    Decrepit Darkhound |  | 5–6 | 
+    Cursed Darkhound |  | 7–8 | 
+== 41-npc-1936: Farmer Solliden
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 4 spawns · most around 38.0, 49.6 |  | 
+[Loot] Drops: 7 rows, 7 visible
+    Small Black Pouch | Bag |  | Seen in Forever
+    Small Blue Pouch | Bag |  | Seen in Forever
+    Linen Cloth | Cloth |  | Seen in Forever
+    Patchwork Armor | Cloth chest |  | Seen in Forever
+    Patchwork Gloves | Cloth hands |  | Seen in Forever
+    Solliden's Trousers | Cloth legs |  | Seen in Forever
+    Farmer's Shovel | Two-handed mace |  | Seen in Forever
+[List] Other sollidens here: 1 rows, 1 visible
+    Ander Solliden |  | 20 | 
+== 42-spell-1757: Sinister Strike
+[List] All ranks: 8 rows, 8 visible
+    Sinister Strike |  | level 1 | Rank 1
+    Sinister Strike |  | level 6 | Rank 2
+    Sinister Strike |  | level 14 | Rank 3
+    Sinister Strike |  | level 22 | Rank 4
+    Sinister Strike |  | level 30 | Rank 5
+    Sinister Strike |  | level 38 | Rank 6
+    Sinister Strike |  | level 46 | Rank 7
+    Sinister Strike |  | level 54 | Rank 8
+== 43-object-375: Tirisfal Pumpkin
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 17 spawns · most around 35.9, 50.5 |  | 
+[Loot] Gives: 1 rows, 1 visible
+    Tirisfal Pumpkin ×10 for Fields of Grief | Level 7 · Tirisfal Glades · Horde | 100% | Classic data
+== 44-item-278243: Darkhound Hide
+[List] Needed for quests: 1 rows, 1 visible
+    Hides for the Forsaken |  |  | Level 11 · Tirisfal Glades · Horde · New in Forever
+[List] Drops from: 2 rows, 2 visible
+    Cursed Darkhound | Level 7–8 | 72.7% over 22 corpses | ForeverDB players
+    Decrepit Darkhound | Level 5–6 | 51.7% over 29 corpses | ForeverDB players
+== 45-npc-1531: Lost Soul
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 4 spawns · most around 53.2, 48.4 |  | 
+[Loot] Drops: 9 rows, 9 visible
+    Refreshing Spring Water | Food and drink |  | Seen in Forever
+    Small Red Pouch | Bag |  | Seen in Forever
+    Small Green Pouch | Bag |  | Seen in Forever
+    Small Black Pouch | Bag |  | Seen in Forever
+    Forest Mushroom Cap | Food and drink |  | Seen in Forever
+    Linen Cloth | Cloth |  | Seen in Forever
+    Scroll of Spirit | Scroll |  | Seen in Forever
+    Small Blue Pouch | Bag |  | Seen in Forever
+    Wispy Cloak | Back |  | Seen in Forever
+== 46-npc-1533: Tormented Spirit
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 5 spawns · most around 44.3, 34.7 |  | 
+[Loot] Drops: 9 rows, 9 visible
+    Small Red Pouch | Bag |  | Seen in Forever
+    Small Black Pouch | Bag |  | Seen in Forever
+    Patchwork Belt | Cloth waist |  | Seen in Forever
+    Patchwork Armor | Cloth chest |  | Seen in Forever
+    Small Green Pouch | Bag |  | Seen in Forever
+    Carpenter's Mallet | Main-hand mace |  | Seen in Forever
+    Small Blue Pouch | Bag |  | Seen in Forever
+    Linen Cloth | Cloth |  | Seen in Forever
+    Ghostly Bracers | Cloth wrist |  | Seen in Forever
+[List] Other spirits here: 1 rows, 1 visible
+    Wandering Spirit |  | 10–11 | 
+== 47-npc-10356: Bayne
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 8 spawns · most around 50.0, 50.8 |  | 
+[Loot] Drops: 6 rows, 6 visible
+    Light Leather | Leather |  | Seen in Forever
+    Small Blue Pouch | Bag |  | Seen in Forever
+    Fractured Canine | Junk |  | Seen in Forever
+    Bayne's Bite | One-hand dagger |  | Seen in Forever
+    Small Red Pouch | Bag |  | Seen in Forever
+    Stringy Wolf Meat | Meat |  | Seen in Forever
+== 48-npc-1910: Muad
+[List] Where to find: 1 rows, 1 visible
+    Tirisfal Glades | 4 spawns · most around 36.1, 44.3 |  | 
+[Loot] Drops: 7 rows, 7 visible
+    Small Barnacled Clam | Trade goods |  | Seen in Forever
+    Nomad Buckler | Shield |  | Seen in Forever
+    Small Red Pouch | Bag |  | Seen in Forever
+    Worn Leather Gloves | Leather hands |  | Seen in Forever
+    Rust-covered Blunderbuss | Gun |  | Seen in Forever
+    Small Black Pouch | Bag |  | Seen in Forever
+    Small Green Dagger | One-hand dagger |  | Seen in Forever
+== 49-instance-249: Onyxia's Lair
+[Tabs] Bosses: 0 rows, 0 visible
+[List] Quests: 1 rows, 1 visible
+    The Forging of Quel'Serrar | Warrior, Paladin | 60 | 
+[Progress] Drakefire Amulet · Horde: 14 rows, 14 visible
+    Warlord's Command |  | Level 60 · Badlands | 
+    Eitrigg's Wisdom |  | Level 60 · Badlands | 
+    For The Horde! |  | Level 60 · Orgrimmar | 
+    What the Wind Carries |  | Level 60 · Orgrimmar | 
+    The Champion of the Horde |  | Level 60 · Orgrimmar | 
+    The Testament of Rexxar |  | Level 60 · Desolace | 
+    Oculus Illusions |  | Level 60 · Western Plaguelands | 
+    Emberstrife |  | Level 60 · Western Plaguelands | 
+    The Test of Skulls, Scryer |  | Level 60 · Dustwallow Marsh | 
+    The Test of Skulls, Somnus |  | Level 60 · Dustwallow Marsh | 
+    The Test of Skulls, Chronalis |  | Level 60 · Dustwallow Marsh | 
+    The Test of Skulls, Axtroz |  | Level 60 · Dustwallow Marsh | 
+    Ascension... |  | Level 60 · Dustwallow Marsh | 
+    Blood of the Black Dragon Champion |  | Level 60 · Feralas | 
+== 50-class-4: Rogue
+[Ladder] Spells: 26 rows, 26 visible
+    Eviscerate |  | 9 ranks · 1–60 | 
+    Sinister Strike |  | 8 ranks · 1–54 | 
+    Stealth |  | 4 ranks · 1–60 | 
+    Backstab |  | 9 ranks · 4–60 | 
+    Pick Pocket |  | level 4 | 
+    Gouge |  | 5 ranks · 6–60 | 
+    Evasion |  | level 8 | 
+    Sap |  | 3 ranks · 10–48 | 
+    Slice and Dice |  | 2 ranks · 10–42 | 
+    Sprint |  | 3 ranks · 10–58 | 
+    Kick |  | 4 ranks · 12–58 | 
+    Expose Armor |  | 5 ranks · 14–56 | 
+    Garrote |  | 6 ranks · 14–54 | 
+    Feint |  | 5 ranks · 16–60 | 
+    Ambush |  | 6 ranks · 18–58 | 
+    Poised | Passive | level 18 | 
+    Rupture |  | 6 ranks · 20–60 | 
+    Distract |  | level 22 | 
+    Vanish |  | 2 ranks · 22–42 | 
+    Detect Traps | Passive | level 24 | 
+    Shank |  | 2 ranks · 24–44 | 
+    Cheap Shot |  | level 26 | 
+    Disarm Trap |  | level 30 | 
+    Kidney Shot |  | 2 ranks · 30–50 | 
+    Blind |  | level 34 | 
+    Safe Fall | Passive | level 40 | 
+[List] Class quests: 54 rows, 10 visible
+    Encrypted Parchment | Durotar · Horde | 1 | 
+    Encrypted Scroll | Tirisfal Glades · Horde | 1 | 
+    A Gently Shaken Gift | Orgrimmar | 1 | 
+    Encrypted Tablet | Durotar · Horde | 1 | 
+    At Home in the Shadows | Zephras Isle | 2 | 
+    Vile Familiars | Durotar · Horde | 4 | 
+    Therzok | Durotar · Horde | 10 | 
+    Mennet Carkad | Tirisfal Glades · Horde | 10 | 
+    The Deathstalkers | Undercity · Horde · 4 parts | 13 | 
+    The Shattered Hand | Orgrimmar · Horde · 2 parts | 13 | 
+[Chips] Armor: 2 rows, 2 visible
+    Cloth |  |  | 
+    Leather |  |  | 
+[Chips] Weapons: 9 rows, 9 visible
+    Axe |  |  | 
+    Bow |  |  | 
+    Crossbow |  |  | 
+    Dagger |  |  | 
+    Fist weapon |  |  | 
+    Gun |  |  | 
+    Mace |  |  | 
+    Sword |  |  | 
+    Thrown |  |  | 
+== 51-profession-129: First Aid
+[Switch] Recipes: 0 rows, 0 visible
+== 52-npc-3914: Rethilgore
+[Loot] Drops: 25 rows, 25 visible
+    Cell Keeper's Claws | Main-hand fist weapon | 63.3% over 30 kills | Seen in Forever
+    Rugged Spaulders | Leather shoulder | 26.7% over 30 kills | Seen in Forever
+    Lean Wolf Flank | Meat | 26.7% over 30 kills | Seen in Forever
+    Wool Cloth | Cloth | 16.7% over 30 kills | Seen in Forever
+    Sorcerer Collar | Neck | 13.3% over 30 kills | Seen in Forever
+    Light Leather | Leather | 13.3% over 30 kills | Seen in Forever
+    Shadowgem | Trade goods | 10% over 30 kills | Seen in Forever
+    Medium Leather | Leather | 10% over 30 kills | Seen in Forever
+    Medium Hide | Leather | 10% over 30 kills | Seen in Forever
+    Sharp Claw | Trade goods | 10% over 30 kills | Seen in Forever
+    Pattern: Filigreed Pearly Gown | Tailoring pattern | 6.67% over 30 kills | Seen in Forever
+    Tigerseye | Trade goods | 6.67% over 30 kills | Seen in Forever
+    Moss Agate | Trade goods | 6.67% over 30 kills | Seen in Forever
+    Formula: Enchant Bracer - Minor Strength | Enchanting formula | 6.67% over 30 kills | Seen in Forever
+    Greater Magic Essence | Enchanting material | 6.67% over 30 kills | Seen in Forever
+    Waylaid Crate: Apprentice Fabrics | Consumable | 6.67% over 30 kills | Seen in Forever
+    Greater Astral Essence | Enchanting material | 3.33% over 30 kills | Seen in Forever
+    Pristine Leather | Leather | 3.33% over 30 kills | Seen in Forever
+    Dwarven Mild | Food and drink | 3.33% over 30 kills | Seen in Forever
+    Lesser Healing Potion | Potion | 3.33% over 30 kills | Seen in Forever
+    Melon Juice | Food and drink | 3.33% over 30 kills | Seen in Forever
+    Linen Cloth | Cloth | 3.33% over 30 kills | Seen in Forever
+    Mutton Chop | Food and drink | 3.33% over 30 kills | Seen in Forever
+    Pattern: Filigreed Pristine Gown | Tailoring pattern | chance unknown | Seen in Forever
+    Light Hide | Leather | chance unknown | Seen in Forever
+[Loot] World drops: 20 rows, 20 visible
+    Seer's Gloves | Cloth hands | 6.67% over 30 kills | Seen in Forever
+    Oak Mallet | Two-handed mace | 6.67% over 30 kills | Seen in Forever
+    Barbaric Battle Axe | Two-handed axe | 6.67% over 30 kills | Seen in Forever
+    Burnished Cloak | Back | 6.67% over 30 kills | Seen in Forever
+    Inscribed Leather Belt | Leather waist | 6.67% over 30 kills | Seen in Forever
+    Buccaneer's Gloves | Cloth hands | 6.67% over 30 kills | Seen in Forever
+    Buccaneer's Cord | Cloth waist | 6.67% over 30 kills | Seen in Forever
+    Light Hunting Bow | Bow | 6.67% over 30 kills | Seen in Forever
+    Dirty Blunderbuss | Gun | 6.67% over 30 kills | Seen in Forever
+    Canvas Belt | Cloth waist | 6.67% over 30 kills | Seen in Forever
+    Canvas Bracers | Cloth wrist | 6.67% over 30 kills | Seen in Forever
+    Medicine Staff | Staff | 5.88% over 17 kills | Seen in Forever
+    Soldier's Armor | Mail chest | 5.88% over 17 kills | Seen in Forever
+    Laced Cloak | Back | 3.33% over 30 kills | Seen in Forever
+    Patched Leather Bracers | Leather wrist | 3.33% over 30 kills | Seen in Forever
+    Patched Leather Pants | Leather legs | 3.33% over 30 kills | Seen in Forever
+    Rawhide Shoulderpads | Leather shoulder | 3.33% over 30 kills | Seen in Forever
+    Blunt Claymore | Two-handed sword | 3.33% over 30 kills | Seen in Forever
+    Battered Mallet | Two-handed mace | 3.33% over 30 kills | Seen in Forever
+    Light Bow | Bow | chance unknown | Seen in Forever
+== 53-npc-3887: Baron Silverlaine
+[Loot] Drops: 18 rows, 18 visible
+    Silverlaine's Family Seal | Finger | 38.7% over 31 kills | Seen in Forever
+    Baron's Scepter | Main-hand mace | 32.3% over 31 kills | Seen in Forever
+    Blade of Silverlaine | Main-hand sword | 32.3% over 31 kills | Seen in Forever
+    Wool Cloth | Cloth | 25.8% over 31 kills | Seen in Forever
+    Medium Leather | Leather | 16.1% over 31 kills | Seen in Forever
+    Linen Cloth | Cloth | 16.1% over 31 kills | Seen in Forever
+    Light Leather | Leather | 12.9% over 31 kills | Seen in Forever
+    Spongy Morel | Food and drink | 12.9% over 31 kills | Seen in Forever
+    Pattern: Wisdom's Leather Pants | Leatherworking pattern | 6.45% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Mutton Chop | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Pattern: Totemic Leather Pants | Leatherworking pattern | 5.56% over 18 kills | Seen in Forever
+    Viridian Band | Finger | 5.56% over 18 kills | Seen in Forever
+    Moss Agate | Trade goods | 3.23% over 31 kills | Seen in Forever
+    Lesser Mana Potion | Potion | 3.23% over 31 kills | Seen in Forever
+    Silk Cloth | Cloth | 3.23% over 31 kills | Seen in Forever
+    Sharp Claw | Trade goods | 3.23% over 31 kills | Seen in Forever
+    Large Soran'ruk Fragment | Quest item | 3.23% over 31 kills | Seen in Forever
+[Loot] World drops: 28 rows, 28 visible
+    Battle Slayer | Two-handed axe | 9.68% over 31 kills | Seen in Forever
+    Oak Mallet | Two-handed mace | 6.45% over 31 kills | Seen in Forever
+    Decapitating Sword | Main-hand sword | 6.45% over 31 kills | Seen in Forever
+    Bard's Tunic | Leather chest | 6.45% over 31 kills | Seen in Forever
+    Defender Cloak | Back | 6.45% over 31 kills | Seen in Forever
+    Brocade Bracers | Cloth wrist | 6.45% over 31 kills | Seen in Forever
+    Buccaneer's Boots | Cloth feet | 5.56% over 18 kills | Seen in Forever
+    Defender Tunic | Mail chest | 3.23% over 31 kills | Seen in Forever
+    Large Blue Sack | Bag | 3.23% over 31 kills | Seen in Forever
+    Laced Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Belt | Mail waist | 3.23% over 31 kills | Seen in Forever
+    Canvas Pants | Cloth legs | 3.23% over 31 kills | Seen in Forever
+    Brocade Shoes | Cloth feet | 3.23% over 31 kills | Seen in Forever
+    Brocade Shoulderpads | Cloth shoulder | 3.23% over 31 kills | Seen in Forever
+    Rawhide Boots | Leather feet | 3.23% over 31 kills | Seen in Forever
+    Blunt Claymore | Two-handed sword | 3.23% over 31 kills | Seen in Forever
+    Short-handled Battle Axe | Two-handed axe | 3.23% over 31 kills | Seen in Forever
+    Unbalanced Axe | Main-hand axe | 3.23% over 31 kills | Seen in Forever
+    Gouging Pick | Main-hand axe | 3.23% over 31 kills | Seen in Forever
+    Wooden Maul | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Warped Blade | Main-hand sword | 3.23% over 31 kills | Seen in Forever
+    Shiny War Axe | Two-handed axe | 3.23% over 31 kills | Seen in Forever
+    Box Shield | Shield | 3.23% over 31 kills | Seen in Forever
+    Small Dagger | One-hand dagger | 3.23% over 31 kills | Seen in Forever
+    Light Hunting Bow | Bow | 3.23% over 31 kills | Seen in Forever
+    Bright Gloves | Cloth hands | chance unknown | Seen in Forever
+    Battering Hammer | Two-handed mace | chance unknown | Seen in Forever
+    Rawhide Belt | Leather waist | chance unknown | Seen in Forever
+[Loot] Also seen dropping: 1 rows, 1 visible
+    Pattern: Filigreed Shining Leggings | Tailoring pattern | chance unknown | ForeverDB players
+== 54-npc-4278: Commander Springvale
+[Loot] Drops: 17 rows, 17 visible
+    Arced War Axe | Two-handed axe | 41.9% over 31 kills | Seen in Forever
+    Wool Cloth | Cloth | 38.7% over 31 kills | Seen in Forever
+    Commander's Crest | Shield | 35.5% over 31 kills | Seen in Forever
+    Worgenbane Talisman | Trinket | 25.8% over 31 kills | Seen in Forever
+    Linen Cloth | Cloth | 16.1% over 31 kills | Seen in Forever
+    Spongy Morel | Food and drink | 12.9% over 31 kills | Seen in Forever
+    Plans: Acolyte's Chain Leggings | Blacksmithing plans | 6.45% over 31 kills | Seen in Forever
+    Shadowgem | Trade goods | 6.45% over 31 kills | Seen in Forever
+    Plans: Deadly Bronze Poniard | Blacksmithing plans | 6.45% over 31 kills | Seen in Forever
+    Blueprint: Toxin Study | First Aid manual | 6.45% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Silk Cloth | Cloth | 6.45% over 31 kills | Seen in Forever
+    Pattern: Barbaric Gloves | Leatherworking pattern | 3.23% over 31 kills | Seen in Forever
+    Plans: Iridescent Hammer | Blacksmithing plans | 3.23% over 31 kills | Seen in Forever
+    Scroll of Agility | Scroll | 3.23% over 31 kills | Seen in Forever
+    Mutton Chop | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Waylaid Crate: Apprentice Curiosities | Consumable | 3.23% over 31 kills | Seen in Forever
+[Loot] World drops: 20 rows, 20 visible
+    Bright Bracers | Cloth wrist | 6.45% over 31 kills | Seen in Forever
+    Decapitating Sword | Main-hand sword | 6.45% over 31 kills | Seen in Forever
+    Light Bow | Bow | 6.45% over 31 kills | Seen in Forever
+    Shimmering Gloves | Cloth hands | 6.45% over 31 kills | Seen in Forever
+    Scouting Bracers | Leather wrist | 6.45% over 31 kills | Seen in Forever
+    Oak Mallet | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Scouting Buckler | Shield | 3.23% over 31 kills | Seen in Forever
+    Buccaneer's Cord | Cloth waist | 3.23% over 31 kills | Seen in Forever
+    Shimmering Amice | Cloth shoulder | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Shoulderpads | Mail shoulder | 3.23% over 31 kills | Seen in Forever
+    Brocade Shoes | Cloth feet | 3.23% over 31 kills | Seen in Forever
+    Brocade Gloves | Cloth hands | 3.23% over 31 kills | Seen in Forever
+    Brocade Pants | Cloth legs | 3.23% over 31 kills | Seen in Forever
+    Rawhide Bracers | Leather wrist | 3.23% over 31 kills | Seen in Forever
+    Rawhide Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Rawhide Gloves | Leather hands | 3.23% over 31 kills | Seen in Forever
+    Rawhide Pants | Leather legs | 3.23% over 31 kills | Seen in Forever
+    Rawhide Shoulderpads | Leather shoulder | 3.23% over 31 kills | Seen in Forever
+    Wooden Maul | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Cloak | Back | chance unknown | Seen in Forever
+== 55-npc-4279: Odo the Blindwatcher
+[Loot] Drops: 27 rows, 27 visible
+    Odo's Ley Staff | Staff | 45.2% over 31 kills | Seen in Forever
+    Blindwatcher's Sight | Cloth head | 29% over 31 kills | Seen in Forever
+    Wool Cloth | Cloth | 29% over 31 kills | Seen in Forever
+    Girdle of the Blindwatcher | Leather waist | 25.8% over 31 kills | Seen in Forever
+    Linen Cloth | Cloth | 16.1% over 31 kills | Seen in Forever
+    Meaty Bat Wing | Meat | 16.1% over 31 kills | Seen in Forever
+    Medium Leather | Leather | 12.9% over 31 kills | Seen in Forever
+    Haunting Blade | Two-handed sword | 9.68% over 31 kills | Seen in Forever
+    Phantom Armor | Mail chest | 9.68% over 31 kills | Seen in Forever
+    Light Leather | Leather | 9.68% over 31 kills | Seen in Forever
+    Spongy Morel | Food and drink | 9.68% over 31 kills | Seen in Forever
+    Lesser Moonstone | Trade goods | 6.45% over 31 kills | Seen in Forever
+    Healing Potion | Potion | 6.45% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Mutton Chop | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Silk Cloth | Cloth | 6.45% over 31 kills | Seen in Forever
+    Pattern: Filigreed Pearly Leggings | Tailoring pattern | 5.56% over 18 kills | Seen in Forever
+    Face Smasher | One-hand mace | 3.23% over 31 kills | Seen in Forever
+    Moss Agate | Trade goods | 3.23% over 31 kills | Seen in Forever
+    Blood Ring | Finger | 3.23% over 31 kills | Seen in Forever
+    Plans: Iridescent Hammer | Blacksmithing plans | 3.23% over 31 kills | Seen in Forever
+    Prairie Ring | Finger | 3.23% over 31 kills | Seen in Forever
+    Dwarven Mild | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Briarthorn | Herb | 3.23% over 31 kills | Seen in Forever
+    Moist Cornbread | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Sharp Claw | Trade goods | 3.23% over 31 kills | Seen in Forever
+    Pattern: Filigreed Pristine Leggings | Tailoring pattern | chance unknown | Seen in Forever
+[Loot] World drops: 16 rows, 16 visible
+    Forester's Axe | Main-hand axe | 6.45% over 31 kills | Seen in Forever
+    Silver-thread Cloak | Back | 6.45% over 31 kills | Seen in Forever
+    Rawhide Boots | Leather feet | 6.45% over 31 kills | Seen in Forever
+    Rawhide Gloves | Leather hands | 6.45% over 31 kills | Seen in Forever
+    Brocade Bracers | Cloth wrist | 6.45% over 31 kills | Seen in Forever
+    Forest Leather Belt | Leather waist | 3.23% over 31 kills | Seen in Forever
+    Superior Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Hefty Battlehammer | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Brocade Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Rawhide Shoulderpads | Leather shoulder | 3.23% over 31 kills | Seen in Forever
+    Gouging Pick | Main-hand axe | 3.23% over 31 kills | Seen in Forever
+    Wooden Maul | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Hunting Knife | One-hand dagger | 3.23% over 31 kills | Seen in Forever
+    Shoddy Blunderbuss | Gun | 3.23% over 31 kills | Seen in Forever
+    Brocade Belt | Cloth waist | 3.23% over 31 kills | Seen in Forever
+    Bright Belt | Cloth waist | chance unknown | Seen in Forever
+[Loot] Also seen dropping: 1 rows, 1 visible
+    Pattern: Brawler's Leather Pants | Leatherworking pattern | chance unknown | ForeverDB players
+== 56-npc-4274: Fenrus the Devourer
+[Loot] Drops: 22 rows, 22 visible
+    Black Wolf Bracers | Leather wrist | 50% over 30 kills | Seen in Forever
+    Fenrus' Hide | Back | 26.7% over 30 kills | Seen in Forever
+    The Book of Ur | Quest item | 26.7% over 30 kills | Seen in Forever
+    Half-Eaten Boots | Mail feet | 23.3% over 30 kills | Seen in Forever
+    Lean Wolf Flank | Meat | 13.3% over 30 kills | Seen in Forever
+    Medium Leather | Leather | 13.3% over 30 kills | Seen in Forever
+    Sharp Canine | Junk | 10% over 30 kills | Seen in Forever
+    Plans: Acolyte's Chain Leggings | Blacksmithing plans | 6.67% over 30 kills | Seen in Forever
+    Pattern: Filigreed Pearly Leggings | Tailoring pattern | 6.67% over 30 kills | Seen in Forever
+    Heart Ring | Finger | 6.67% over 30 kills | Seen in Forever
+    Coral Band | Finger | 6.67% over 30 kills | Seen in Forever
+    Light Leather | Leather | 6.67% over 30 kills | Seen in Forever
+    Pattern: Filigreed Pristine Leggings | Tailoring pattern | 3.33% over 30 kills | Seen in Forever
+    Rift Bracers | Mail wrist | 3.33% over 30 kills | Seen in Forever
+    Greater Magic Essence | Enchanting material | 3.33% over 30 kills | Seen in Forever
+    Melon Juice | Food and drink | 3.33% over 30 kills | Seen in Forever
+    Lesser Mana Potion | Potion | 3.33% over 30 kills | Seen in Forever
+    Mutton Chop | Food and drink | 3.33% over 30 kills | Seen in Forever
+    Medium Hide | Leather | 3.33% over 30 kills | Seen in Forever
+    Dull Elemental Bracer | Junk | 3.33% over 30 kills | Seen in Forever
+    Heavy Leather | Leather | chance unknown | Seen in Forever
+    Sharp Claw | Trade goods | chance unknown | Seen in Forever
+[Loot] World drops: 9 rows, 9 visible
+    Jagged Star | Main-hand mace | 13.3% over 30 kills | Seen in Forever
+    Fortified Bracers | Mail wrist | 6.67% over 30 kills | Seen in Forever
+    Fortified Gauntlets | Mail hands | 6.67% over 30 kills | Seen in Forever
+    Fortified Shield | Shield | 6.67% over 30 kills | Seen in Forever
+    Fortified Chain | Mail chest | 6.67% over 30 kills | Seen in Forever
+    Ivycloth Boots | Cloth feet | 3.33% over 30 kills | Seen in Forever
+    Rawhide Cloak | Back | 3.33% over 30 kills | Seen in Forever
+    Rawhide Shoulderpads | Leather shoulder | 3.33% over 30 kills | Seen in Forever
+    Rawhide Tunic | Leather chest | 3.33% over 30 kills | Seen in Forever
+== 57-npc-3927: Wolf Master Nandos
+[Loot] Drops: 20 rows, 20 visible
+    Worgpelt Leggings | Leather legs | 38.7% over 31 kills | Seen in Forever
+    Feline Mantle | Cloth shoulder | 32.3% over 31 kills | Seen in Forever
+    Wolfmaster Cape | Back | 32.3% over 31 kills | Seen in Forever
+    Lean Wolf Flank | Meat | 12.9% over 31 kills | Seen in Forever
+    Light Leather | Leather | 12.9% over 31 kills | Seen in Forever
+    Medium Leather | Leather | 9.68% over 31 kills | Seen in Forever
+    Sharp Claw | Trade goods | 9.68% over 31 kills | Seen in Forever
+    Plans: Acolyte's Chain Leggings | Blacksmithing plans | 6.45% over 31 kills | Seen in Forever
+    Pattern: Totemic Leather Pants | Leatherworking pattern | 6.45% over 31 kills | Seen in Forever
+    Moss Agate | Trade goods | 6.45% over 31 kills | Seen in Forever
+    Waylaid Crate: Journeyman Parts | Consumable | 6.45% over 31 kills | Seen in Forever
+    Healing Potion | Potion | 6.45% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Mutton Chop | Food and drink | 6.45% over 31 kills | Seen in Forever
+    Medium Hide | Leather | 6.45% over 31 kills | Seen in Forever
+    Assassin's Blade | One-hand dagger | 3.23% over 31 kills | Seen in Forever
+    Pattern: Trapper's Leather Pants | Leatherworking pattern | 3.23% over 31 kills | Seen in Forever
+    Light Hide | Leather | 3.23% over 31 kills | Seen in Forever
+    Heavy Leather | Leather | 3.23% over 31 kills | Seen in Forever
+    Waylaid Crate: Journeyman Herbs | Consumable | chance unknown | Seen in Forever
+[Loot] World drops: 18 rows, 18 visible
+    Seer's Gloves | Cloth hands | 12.9% over 31 kills | Seen in Forever
+    Bright Gloves | Cloth hands | 6.45% over 31 kills | Seen in Forever
+    Scouting Tunic | Leather chest | 6.45% over 31 kills | Seen in Forever
+    Precision Bow | Bow | 6.45% over 31 kills | Seen in Forever
+    Superior Boots | Leather feet | 6.45% over 31 kills | Seen in Forever
+    Battlesmasher | One-hand mace | 6.45% over 31 kills | Seen in Forever
+    Battering Hammer | Two-handed mace | 3.23% over 31 kills | Seen in Forever
+    Bard's Tunic | Leather chest | 3.23% over 31 kills | Seen in Forever
+    Fortified Belt | Mail waist | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Bracers | Mail wrist | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Vest | Mail chest | 3.23% over 31 kills | Seen in Forever
+    Standard Claymore | Two-handed sword | 3.23% over 31 kills | Seen in Forever
+    Warped Blade | Main-hand sword | 3.23% over 31 kills | Seen in Forever
+    Cedar Walking Stick | Staff | 3.23% over 31 kills | Seen in Forever
+    Lambent Scale Bracers | Mail wrist | chance unknown | Seen in Forever
+    Decapitating Sword | Main-hand sword | chance unknown | Seen in Forever
+    Box Shield | Shield | chance unknown | Seen in Forever
+    Mishandled Recurve Bow | Bow | chance unknown | Seen in Forever
+== 58-npc-4275: Archmage Arugal
+[Loot] Wanted for quests: 1 rows, 1 visible
+    Head of Arugal for Arugal Must Die | Level 27 · Silverpine Forest · Horde | 100% | ForeverDB players
+[Loot] Other drops: 18 rows, 18 visible
+    Meteor Shard | One-hand dagger | 45.2% over 31 kills | Seen in Forever
+    Lesser Mana Potion | Potion | 38.7% over 31 kills | Seen in Forever
+    Robes of Arugal | Cloth chest | 32.3% over 31 kills | Seen in Forever
+    Belt of Arugal | Cloth waist | 22.6% over 31 kills | Seen in Forever
+    Black Tome | Quest item | 22.6% over 31 kills | Seen in Forever
+    Wool Cloth | Cloth | 16.1% over 31 kills | Seen in Forever
+    Pattern: Stormrider's Leather Pants | Leatherworking pattern | 6.45% over 31 kills | Seen in Forever
+    Lean Wolf Flank | Meat | 6.45% over 31 kills | Seen in Forever
+    Linen Cloth | Cloth | 6.45% over 31 kills | Seen in Forever
+    Mageroyal | Herb | 3.23% over 31 kills | Seen in Forever
+    Melon Juice | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Light Leather | Leather | 3.23% over 31 kills | Seen in Forever
+    Medium Leather | Leather | 3.23% over 31 kills | Seen in Forever
+    Scroll of Agility | Scroll | 3.23% over 31 kills | Seen in Forever
+    Snapvine Watermelon | Food and drink | 3.23% over 31 kills | Seen in Forever
+    Moist Cornbread | Food and drink | 3.23% over 31 kills | Seen in Forever
+    The Book of Ur | Quest item | 3.23% over 31 kills | Seen in Forever
+    Moss Agate | Trade goods | chance unknown | Seen in Forever
+[Loot] World drops: 3 rows, 3 visible
+    Forest Leather Belt | Leather waist | 3.23% over 31 kills | Seen in Forever
+    Linked Chain Cloak | Back | 3.23% over 31 kills | Seen in Forever
+    Rawhide Cloak | Back | 3.23% over 31 kills | Seen in Forever
+[Loot] Also seen dropping: 1 rows, 1 visible
+    Pattern: Defender's Leather Pants | Leatherworking pattern | chance unknown | ForeverDB players
+== 59-npc-10184: Onyxia
+[Loot] Wanted for quests: 3 rows, 3 visible
+    Head of Onyxia for Victory for the Horde | Level 60 · Orgrimmar · Horde | 100% | Classic data
+    Mature Black Dragon Sinew for A Proper String | Level 60 · Felwood · Hunter | 40% | Classic data
+    Tarnished Undermine Real | Quest item |  | QuestieDB
+[Loot] Other drops: 18 rows, 18 visible
+    Draconic for Dummies | Junk | 100% | Classic data
+    Onyxia Hide Backpack | Bag | 100% | Classic data
+    Ancient Cornerstone Grimoire | Held in off hand | 25% | Classic data
+    Sapphiron Drape | Back | 25% | Classic data
+    Eskhandar's Collar | Neck | 25% | Classic data
+    Ring of Binding | Finger | 25% | Classic data
+    Stormrage Cover | Leather head | 21% | Classic data
+    Bloodfang Hood | Leather head | 21% | Classic data
+    Netherwind Crown | Cloth head | 21% | Classic data
+    Halo of Transcendence | Cloth head | 21% | Classic data
+    Nemesis Skullcap | Cloth head | 21% | Classic data
+    Dragonstalker's Helm | Mail head | 21% | Classic data
+    Helmet of Ten Storms | Mail head | 21% | Classic data
+    Judgement Crown | Plate head | 21% | Classic data
+    Helm of Wrath | Plate head | 21% | Classic data
+    Shard of the Scale | Trinket | 8% | Classic data
+    Deathbringer | One-hand axe | 8% | Classic data
+    Vis'kag the Bloodletter | One-hand sword | 8% | Classic data
+[Loot] World drops: 84 rows, 25 visible
+    Blue Sack of Gems | Junk | 20% | Classic data
+    Green Sack of Gems | Junk | 20% | Classic data
+    Gray Sack of Gems | Junk | 20% | Classic data
+    Yellow Sack of Gems | Junk | 20% | Classic data
+    Red Sack of Gems | Junk | 20% | Classic data
+    Plans: Lionheart Helm | Blacksmithing plans | 2.52% | Classic data
+    Plans: Stronghold Gauntlets | Blacksmithing plans | 2.52% | Classic data
+    Pattern: Invulnerable Mail | Leatherworking pattern | 2.52% | Classic data
+    Pattern: Gloves of Spell Mastery | Tailoring pattern | 2.52% | Classic data
+    Plans: Titanic Leggings | Blacksmithing plans | 2.52% | Classic data
+    Plans: Sageblade | Blacksmithing plans | 2.52% | Classic data
+    Plans: Persuader | Blacksmithing plans | 2.52% | Classic data
+    Aegis of Stormwind | Shield | 2.52% | Classic data
+    Orb of Deception |  | 2.52% | Classic data
+    Elven Spirit Claws | Leather hands | 2.52% | Classic data
+    Lapidis Tankard of Tidesippe | Held in off hand | 2.52% | Classic data
+    Eye of Adaegus | Finger | 2.52% | Classic data
+    Scarlet Kris | One-hand dagger | 2.52% | Classic data
+    Sword of Zeal | Main-hand sword | 2.52% | Classic data
+    Six Demon Bag | Trinket | 2.52% | Classic data
+    Plans: Mithril Shield Spike | Blacksmithing plans | 2.52% | Classic data
+    Plans: Mithril Plate Shoulders | Blacksmithing plans | 2.52% | Classic data
+    Plans: Runed Mithril Hammer | Blacksmithing plans | 2.52% | Classic data
+    Earthborn Kilt | Leather legs | 2.52% | Classic data
+    Schematic: Spellpower Goggles Xtreme | Engineering schematic | 2.52% | Classic data
+[Loot] Also seen dropping: 61 rows, 10 visible
+    High Councillor's Tunic | Cloth chest | 0.83% | Classic data
+    High Councillor's Robe | Cloth chest | 0.83% | Classic data
+    Mighty Tunic | Leather chest | 0.83% | Classic data
+    Mercurial Guard | Shield | 0.83% | Classic data
+    Master's Boots | Cloth feet | 0.83% | Classic data
+    Master's Hat | Cloth head | 0.83% | Classic data
+    Master's Leggings | Cloth legs | 0.83% | Classic data
+    Adventurer's Bracers | Leather wrist | 0.83% | Classic data
+    Adventurer's Cape | Back | 0.83% | Classic data
+    Adventurer's Gloves | Leather hands | 0.83% | Classic data
+== 60-directory-90: Icon sheet (test page)
+[Loot] Icons: 24 rows, 24 visible
+    ability_backstab | icon |  | 
+    ability_cheapshot | icon |  | 
+    ability_gouge | icon |  | 
+    ability_kick | icon |  | 
+    ability_rogue_ambush | icon |  | 
+    ability_rogue_distract | icon |  | 
+    ability_rogue_eviscerate | icon |  | 
+    ability_rogue_feint | icon |  | 
+    ability_rogue_garrote | icon |  | 
+    ability_rogue_kidneyshot | icon |  | 
+    ability_rogue_rupture | icon |  | 
+    ability_rogue_slicedice | icon |  | 
+    ability_rogue_sprint | icon |  | 
+    ability_sap | icon |  | 
+    ability_spy | icon |  | 
+    ability_stealth | icon |  | 
+    ability_vanish | icon |  | 
+    ability_warrior_riposte | icon |  | 
+    inv_feather_01 | icon |  | 
+    inv_misc_bag_11 | icon |  | 
+    spell_shadow_grimward | icon |  | 
+    spell_shadow_mindsteal | icon |  | 
+    spell_shadow_ritualofsacrifice | icon |  | 
+    spell_shadow_shadowward | icon |  | 
+== 61-directory-91: Icon sheet (test page)
+[Loot] Icons: 15 rows, 15 visible
+    inv_weapon_shortblade_25 | icon |  | 
+    inv_chest_cloth_31 | icon |  | 
+    inv_belt_10 | icon |  | 
+    inv_drink_14 | icon |  | 
+    inv_misc_head_human_01 | icon |  | 
+    inv_misc_book_04 | icon |  | 
+    inv_potion_71 | icon |  | 
+    inv_scroll_06 | icon |  | 
+    classicon_rogue | icon |  | 
+    spell_holy_sealofsacrifice | icon |  | 
+    inv_misc_food_25 | icon |  | 
+    inv_potion_08 | icon |  | 
+    inv_misc_bag_10_blue | icon |  | 
+    inv_shield_06 | icon |  | 
+    inv_misc_note_01 | icon |  | 

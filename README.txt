@@ -1,0 +1,1 @@
+Screenshots of 666cd086b00265a254162b66bae114f5b55fa090 (redesign)
