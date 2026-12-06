@@ -356,7 +356,7 @@
                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource QuietText}" VerticalAlignment="Center" MinWidth="24" TextAlignment="Right"
                                            Visibility="{Binding HasDetail, Converter={StaticResource ShowWhenTrue}}" />
                                 <!-- room for the map pin, which sits on top so it works on rows that don't open a page -->
-                                <Border Width="96" Visibility="{Binding HasSpot, Converter={StaticResource ShowWhenTrue}}" />
+                                <Border Width="96" Visibility="{Binding ReserveSpot, Converter={StaticResource ShowWhenTrue}}" />
                             </StackPanel>
                         </Grid>
                     </Button>

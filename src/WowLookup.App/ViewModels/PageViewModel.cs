@@ -313,6 +313,7 @@ public sealed class SectionVm : ObservableObject
         var faction = services.Faction;
         FilteredRows = section.Rows.Where(services.Shows)
             .Select((r, i) => new RowVm(r, services, i == 0)).ToList();
+        if (FilteredRows.Any(r => r.HasSpot)) foreach (var r in FilteredRows) r.ReserveSpot = true;
         Rows = FilteredRows;
         if (section.Kind == SectionKind.Progress)
         {
@@ -609,6 +610,9 @@ public sealed class RowVm : ObservableObject, IHoverSource
     /// <summary>The detail and the line under the name together ("9 ranks · 1–60 · Passive"), for rows with a line drawn on the right.</summary>
     public string DetailAndSub => string.Join(" · ", new[] { Detail, Sub }.Where(t => t.Length > 0));
     public bool HasDetailAndSub => DetailAndSub.Length > 0;
+
+    /// <summary>Room is kept for a map pin when any row in the section has one, so the numbers line up.</summary>
+    public bool ReserveSpot { get; set; }
 
     /// <summary>The top of the line (set by the section).</summary>
     public int MarkMax { get; set; } = 60;

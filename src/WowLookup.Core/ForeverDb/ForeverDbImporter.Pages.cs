@@ -1532,8 +1532,28 @@ public static partial class ForeverDbImporter
             if (list.Count == 1 || group.Key.Item3 != 0) { result.AddRange(list); continue; }
             var first = list[0];
             var named = list.Any(row => row.Text != first.Text);
-            // Same name at different levels is a chain ("A New Plague" 6, 9, 11, 11): those stay apart.
-            if (!named && list.Select(row => row.Level).Distinct().Count() > 1) { result.AddRange(list); continue; }
+            // Same name at different levels is a chain ("A New Plague" 6, 9, 11, 11): one row for its parts here,
+            // opening the first, with the levels it runs through.
+            if (!named && list.Select(row => row.Level).Distinct().Count() > 1)
+            {
+                var chain = list.Select(row => row.Sub).FirstOrDefault(sub => sub?.Contains("chain of", StringComparison.Ordinal) == true);
+                if (chain is null || list.Any(row => row.Sub != chain)) { result.AddRange(list); continue; }
+                var lv = list.Select(row => row.Level).Where(l => l > 0).OrderBy(l => l).ToList();
+                result.Add(new PageRow
+                {
+                    Text = first.Text,
+                    Link = first.Link,
+                    Detail = lv.Count > 1 ? $"{lv[0]}–{lv[^1]}" : first.Detail,
+                    Level = lv.Count > 0 ? lv[0] : first.Level,
+                    Sub = $"{list.Count} parts · {chain}",
+                    Badge = list.All(row => row.Badge == "New") ? "New" : null,
+                    Spot = first.Spot,
+                    SpotLabel = first.SpotLabel,
+                    Side = list.Select(row => row.Side).Distinct().Count() == 1 ? first.Side : null,
+                    Tone = first.Tone,
+                });
+                continue;
+            }
             var levels = list.Select(row => row.Level).Where(l => l > 0).Distinct().OrderBy(l => l).ToList();
             var folded = new PageRow
             {
