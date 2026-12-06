@@ -95,6 +95,15 @@ public sealed class MapPlace : ObservableObject
         set => SetProperty(ref _isDimmed, value);
     }
 
+    private bool _isHidden;
+
+    /// <summary>Hidden because every group it's in was switched off in the list.</summary>
+    public bool IsHidden
+    {
+        get => _isHidden;
+        set => SetProperty(ref _isHidden, value);
+    }
+
     /// <summary>Where it goes on a picture this size (its centre; the templates centre themselves on it).</summary>
     public void Place(double width, double height)
     {
@@ -145,8 +154,17 @@ public sealed class MapEntry : ObservableObject
 }
 
 /// <summary>A heading in the map's list (a hub, "What to do"), with its lines.</summary>
-public sealed class MapGroup
+public sealed class MapGroup : ObservableObject
 {
+    private bool _isShown = true;
+
+    /// <summary>Its marks are drawn (each group is a layer that can be switched off).</summary>
+    public bool IsShown
+    {
+        get => _isShown;
+        set => SetProperty(ref _isShown, value);
+    }
+
     public string Title { get; init; } = string.Empty;
     public string Detail { get; init; } = string.Empty;
     public bool HasDetail => Detail.Length > 0;
@@ -154,6 +172,9 @@ public sealed class MapGroup
 
     /// <summary>Every place of its lines, for zooming to the whole group.</summary>
     public IEnumerable<MapPlace> Places => Entries.SelectMany(e => e.Places).Distinct();
+
+    /// <summary>Every place of its lines and their children, for showing or hiding the group.</summary>
+    public IEnumerable<MapPlace> AllPlaces => Entries.SelectMany(e => e.AllPlaces).Distinct();
 }
 
 public static class MapColors

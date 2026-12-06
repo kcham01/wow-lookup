@@ -92,6 +92,14 @@ internal static class Screenshots
                     vm.ShowPageMapCommand.Execute(null);
                     await WaitForMap(vm);
                     Save(window, Path.Combine(outFolder, name + "-map.png"));
+                    // The first group switched off (a layer), and where the coordinates under the mouse are shown.
+                    if (vm.Map.HasLayers)
+                    {
+                        vm.Map.ToggleGroup(vm.Map.Groups[0]);
+                        vm.Map.CursorText = "50.0, 50.0";
+                        await Settle();
+                        Save(window, Path.Combine(outFolder, name + "-map-layers.png"));
+                    }
                     vm.Map.Close();
                 }
 

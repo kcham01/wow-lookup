@@ -34,6 +34,7 @@ public sealed class MapPanelViewModel : ObservableObject
     {
         _images = images;
         CloseCommand = new RelayCommand(Close);
+        ToggleGroupCommand = new RelayCommand<MapGroup>(g => { if (g is not null) ToggleGroup(g); });
         FocusCommand = new RelayCommand<object>(o =>
         {
             switch (o)
@@ -45,6 +46,9 @@ public sealed class MapPanelViewModel : ObservableObject
     }
 
     public RelayCommand CloseCommand { get; }
+
+    /// <summary>Show or hide a group's marks.</summary>
+    public RelayCommand<MapGroup> ToggleGroupCommand { get; }
 
     /// <summary>Zoom to a line's (or a group's) marks.</summary>
     public RelayCommand<object> FocusCommand { get; }
@@ -125,6 +129,8 @@ public sealed class MapPanelViewModel : ObservableObject
         var (groups, places) = MapContent.Build(page, map, compact: false);
         Groups.Clear();
         foreach (var g in groups) Groups.Add(g);
+        OnPropertyChanged(nameof(HasLayers));
+        CursorText = string.Empty;
         Places.Clear();
         foreach (var p in places)
         {
@@ -171,6 +177,26 @@ public sealed class MapPanelViewModel : ObservableObject
         {
             Focus(group.Places.ToList());
         }
+    }
+
+    /// <summary>Switch a group's marks on or off; a mark stays while any group it's in is on.</summary>
+    public void ToggleGroup(MapGroup group)
+    {
+        group.IsShown = !group.IsShown;
+        var shown = Groups.Where(g => g.IsShown).SelectMany(g => g.AllPlaces).ToHashSet();
+        foreach (var p in Places) p.IsHidden = !shown.Contains(p);
+    }
+
+    /// <summary>More than one group: the list offers to switch each one off.</summary>
+    public bool HasLayers => Groups.Count > 1;
+
+    private string _cursorText = string.Empty;
+
+    /// <summary>The game's coordinates under the mouse ("56.6, 47.1"), as /way and the map addons write them.</summary>
+    public string CursorText
+    {
+        get => _cursorText;
+        set => SetProperty(ref _cursorText, value);
     }
 
     public void Close()

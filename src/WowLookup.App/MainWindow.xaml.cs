@@ -313,12 +313,26 @@ public partial class MainWindow : Window
 
     private void MapFrame_MouseMove(object sender, MouseEventArgs e)
     {
+        // The game's coordinates under the mouse: percent of the zone map's width and height.
+        var map = _viewModel.Map;
+        if (map.HasImage && map.ImageWidth > 0 && map.ImageHeight > 0)
+        {
+            var at = e.GetPosition(MapSurface);
+            var x = at.X / map.ImageWidth * 100;
+            var y = at.Y / map.ImageHeight * 100;
+            map.CursorText = x is >= 0 and <= 100 && y is >= 0 and <= 100
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{x:0.0}, {y:0.0}")
+                : string.Empty;
+        }
+
         if (_dragFrom is not { } from) return;
         var now = e.GetPosition(MapFrame);
         MapPan.X = _panAtDrag.X + now.X - from.X;
         MapPan.Y = _panAtDrag.Y + now.Y - from.Y;
         KeepMapInView();
     }
+
+    private void MapFrame_MouseLeave(object sender, MouseEventArgs e) => _viewModel.Map.CursorText = string.Empty;
 
     private void MapFrame_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {

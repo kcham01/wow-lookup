@@ -171,6 +171,9 @@
                 <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
                     <Setter Property="Panel.ZIndex" Value="3" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -1587,7 +1590,8 @@
                             MouseWheel="MapFrame_MouseWheel"
                             MouseLeftButtonDown="MapFrame_MouseLeftButtonDown"
                             MouseLeftButtonUp="MapFrame_MouseLeftButtonUp"
-                            MouseMove="MapFrame_MouseMove">
+                            MouseMove="MapFrame_MouseMove"
+                            MouseLeave="MapFrame_MouseLeave">
                         <Grid>
                             <Viewbox x:Name="MapView" Stretch="Uniform" RenderTransformOrigin="0,0">
                                 <Viewbox.RenderTransform>
@@ -1596,7 +1600,7 @@
                                         <TranslateTransform x:Name="MapPan" />
                                     </TransformGroup>
                                 </Viewbox.RenderTransform>
-                                <Grid Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
+                                <Grid x:Name="MapSurface" Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
                                     <Image Source="{Binding Image}" Stretch="Fill" />
                                     <ItemsControl ItemsSource="{Binding Places}" Focusable="False"
                                                   ItemTemplate="{StaticResource PlaceTemplate}" ItemContainerStyle="{StaticResource PlaceContainer}">
@@ -1606,6 +1610,15 @@
                                     </ItemsControl>
                                 </Grid>
                             </Viewbox>
+                            <!-- The coordinates under the mouse, as /way writes them -->
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="6" Padding="8,3"
+                                    Background="#D90A0B0E" BorderBrush="#33FFFFFF" BorderThickness="1" IsHitTestVisible="False"
+                                    Visibility="{Binding CursorText, Converter={StaticResource ShowWhenText}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE707;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding CursorText}" FontSize="12" FontFamily="Consolas" Foreground="{StaticResource TextBrush}" />
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="13" Margin="20"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                                        Visibility="{Binding Status, Converter={StaticResource ShowWhenText}}" />
@@ -1619,8 +1632,14 @@
                         <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:MapGroup}">
-                                    <StackPanel Margin="0,0,0,12">
+                                    <StackPanel x:Name="GroupRoot" Margin="0,0,0,12">
                                         <DockPanel Margin="0,4,0,4">
+                                            <!-- the group is a layer: switch its marks off and on -->
+                                            <Button x:Name="LayerButton" DockPanel.Dock="Right" Content="&#xE890;" Style="{StaticResource NavButton}" Width="26" Height="26" FontSize="12"
+                                                    ToolTip="Show or hide these on the map" Margin="4,0,0,0"
+                                                    Command="{Binding DataContext.Map.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding DataContext.Map.HasLayers, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowWhenTrue}}" />
                                             <Button DockPanel.Dock="Right" Content="&#xE71E;" Style="{StaticResource NavButton}" Width="26" Height="26" FontSize="12"
                                                     ToolTip="Zoom to all of these"
                                                     Command="{Binding DataContext.Map.FocusCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -1679,6 +1698,12 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsShown}" Value="False">
+                                            <Setter TargetName="GroupRoot" Property="Opacity" Value="0.45" />
+                                            <Setter TargetName="LayerButton" Property="Content" Value="&#xED1A;" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
