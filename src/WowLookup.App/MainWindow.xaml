@@ -210,7 +210,7 @@
         </Style>
 
         <DataTemplate x:Key="ResultTemplate" DataType="{x:Type vm:ResultRow}">
-            <Grid>
+            <Grid Background="Transparent" local:ItemTip.Row="{Binding}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />

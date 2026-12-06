@@ -107,17 +107,17 @@ public sealed class RailButton : Button
 public static class ItemTip
 {
     public static readonly DependencyProperty RowProperty = DependencyProperty.RegisterAttached(
-        "Row", typeof(RowVm), typeof(ItemTip), new PropertyMetadata(null, OnRowChanged));
+        "Row", typeof(IHoverSource), typeof(ItemTip), new PropertyMetadata(null, OnRowChanged));
 
-    public static RowVm? GetRow(DependencyObject element) => (RowVm?)element.GetValue(RowProperty);
+    public static IHoverSource? GetRow(DependencyObject element) => (IHoverSource?)element.GetValue(RowProperty);
 
-    public static void SetRow(DependencyObject element, RowVm? value) => element.SetValue(RowProperty, value);
+    public static void SetRow(DependencyObject element, IHoverSource? value) => element.SetValue(RowProperty, value);
 
     private static void OnRowChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not FrameworkElement element) return;
         element.ToolTipOpening -= Opening;
-        if (e.NewValue is not RowVm { HasHover: true } row)
+        if (e.NewValue is not IHoverSource { HasHover: true } row)
         {
             element.ClearValue(FrameworkElement.ToolTipProperty);
             return;

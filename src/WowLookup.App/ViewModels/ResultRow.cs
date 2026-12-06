@@ -7,15 +7,19 @@ using WowLookup.Core.Pages;
 namespace WowLookup.App.ViewModels;
 
 /// <summary>One line in the search results list: the thing's game icon or portrait, its name in its colour, and what it is.</summary>
-public sealed class ResultRow : ObservableObject
+public sealed class ResultRow : ObservableObject, IHoverSource
 {
     private readonly IconLibrary? _icons;
+    private readonly PageServices? _services;
+    private object? _hover;
+    private bool _hoverRequested;
     private BitmapSource? _iconImage;
     private bool _iconRequested;
 
-    public ResultRow(SearchResult result, IconLibrary? icons = null)
+    public ResultRow(SearchResult result, IconLibrary? icons = null, PageServices? services = null)
         : this(result.Kind, result.Id, result.Name, result.Subtitle, result.Icon, (Tone)result.Tone, icons)
     {
+        _services = services;
         IsTypoMatch = result.Match == MatchQuality.Fuzzy;
     }
 
@@ -73,6 +77,20 @@ public sealed class ResultRow : ObservableObject
         EntityKind.Npc => "",
         _ => "",
     };
+
+    /// <summary>Hovering shows an item's or spell's tooltip, or a short card for a quest, creature or object.</summary>
+    public bool HasHover => _services is not null && Hover.Has(Link);
+    public bool IsItem => Kind == EntityKind.Item;
+
+    public object? HoverContent
+    {
+        get
+        {
+            if (_hoverRequested || _services is null || !HasHover) return _hover;
+            _hoverRequested = true;
+            return _hover = Hover.For(Link, _services);
+        }
+    }
 
     /// <summary>The picture, loaded (and downloaded the first time) when the row is first drawn.</summary>
     public BitmapSource? IconImage

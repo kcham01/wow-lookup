@@ -146,6 +146,7 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged();
             IsClassPickerOpen = false;
             if (CurrentPage is not null) ShowPage(CurrentPage.Link, addToHistory: false, keepScroll: true);
+            if (HasQuery) _ = RunSearchAsync(_searchText);
         }
     }
 
@@ -429,10 +430,23 @@ public sealed class MainViewModel : ObservableObject
         var shown = results.Where(r => r.Subtitle?.Split(" · ").Contains(other) != true).ToList();
         var hidden = results.Count - shown.Count;
 
-        Results.Clear();
-        foreach (var result in shown) Results.Add(new ResultRow(result, Icons));
+        // With a class chosen, other classes' quests and spells are left out too (their subtitle lists the classes).
+        var hiddenForClass = 0;
+        if (SelectedClass.Id > 0)
+        {
+            var mine = SelectedClass.Name;
+            var kept = shown.Where(r => r.Kind is not (EntityKind.Quest or EntityKind.Spell) || ForClass(r.Subtitle, mine)).ToList();
+            hiddenForClass = shown.Count - kept.Count;
+            shown = kept;
+        }
 
-        var hiddenText = hidden == 0 ? string.Empty : $" ({hidden:N0} {other}-only left out; switch faction at the top to see them)";
+        Results.Clear();
+        foreach (var result in shown) Results.Add(new ResultRow(result, Icons, Services));
+
+        var notes = new List<string>();
+        if (hidden > 0) notes.Add($"{hidden:N0} {other}-only");
+        if (hiddenForClass > 0) notes.Add($"{hiddenForClass:N0} for other classes");
+        var hiddenText = notes.Count == 0 ? string.Empty : $" ({string.Join(" and ", notes)} left out; switch at the top to see them)";
         ResultSummary = shown.Count switch
         {
             0 when !HasData => "No game data imported yet, so there's nothing to search.",
@@ -440,6 +454,21 @@ public sealed class MainViewModel : ObservableObject
             1 => $"1 result. Press Enter to open it.{hiddenText}",
             _ => $"{shown.Count:N0} results{hiddenText}",
         };
+    }
+
+    /// <summary>
+    /// A quest or spell for everyone, or for this class: a subtitle part made only of class names ("Paladin, Warrior")
+    /// says who it's for.
+    /// </summary>
+    private static bool ForClass(string? subtitle, string className)
+    {
+        if (subtitle is null) return true;
+        foreach (var part in subtitle.Split(" · "))
+        {
+            var names = part.Split(", ");
+            if (names.All(n => GameClasses.Any(c => c.Name == n))) return names.Contains(className);
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- pages and history

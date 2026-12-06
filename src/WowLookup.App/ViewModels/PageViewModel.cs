@@ -499,7 +499,7 @@ public sealed class TabVm : ObservableObject
 public sealed record MiniDot(double Left, double Top, Brush Fill);
 
 /// <summary>One row: a name that may open a page, with its kind, detail, tags, chance bar, step number or map.</summary>
-public sealed class RowVm : ObservableObject
+public sealed class RowVm : ObservableObject, IHoverSource
 {
     private readonly PageServices _services;
     private BitmapSource? _miniMap;
@@ -563,7 +563,7 @@ public sealed class RowVm : ObservableObject
     }
 
     /// <summary>Hovering the row shows a card: an item's or spell's in-game tooltip, or a quest's, creature's or object's short card.</summary>
-    public bool HasHover => Row.Link?.Kind is EntityKind.Item or EntityKind.Spell or EntityKind.Quest or EntityKind.Npc or EntityKind.Object;
+    public bool HasHover => Hover.Has(Row.Link);
 
     private object? _hover;
     private bool _hoverRequested;
@@ -575,10 +575,7 @@ public sealed class RowVm : ObservableObject
         {
             if (_hoverRequested || Row.Link is not { } link || !HasHover) return _hover;
             _hoverRequested = true;
-            if (link.Kind == EntityKind.Item) return _hover = ItemTooltip;
-            if (_services.LoadPage(link) is not { } page) return null;
-            _hover = page.Tooltip is { Count: > 0 } lines ? new TooltipVm(lines) : new HoverCardVm(page, _services);
-            return _hover;
+            return _hover = link.Kind == EntityKind.Item ? ItemTooltip : Hover.For(link, _services);
         }
     }
 
@@ -822,6 +819,27 @@ public sealed class HeroMapVm : ObservableObject
     public bool HasImage => Image is not null;
 
     private async Task LoadAsync(MapImages maps) => Image = await maps.GetAsync(Map);
+}
+
+/// <summary>Something in a list that shows a card when hovered (a page's row, a search result).</summary>
+public interface IHoverSource
+{
+    bool HasHover { get; }
+    bool IsItem { get; }
+    object? HoverContent { get; }
+}
+
+/// <summary>What hovering a link shows: the in-game tooltip of an item or spell, otherwise a short card from its page.</summary>
+public static class Hover
+{
+    public static bool Has(PageLink? link) => link?.Kind is EntityKind.Item or EntityKind.Spell or EntityKind.Quest or EntityKind.Npc or EntityKind.Object;
+
+    public static object? For(PageLink link, PageServices services)
+    {
+        if (services.LoadPage(link) is not { } page) return null;
+        if (page.Tooltip is { Count: > 0 } lines) return new TooltipVm(lines);
+        return link.Kind == EntityKind.Item ? null : new HoverCardVm(page, services);
+    }
 }
 
 /// <summary>

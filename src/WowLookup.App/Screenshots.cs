@@ -60,6 +60,13 @@ internal static class Screenshots
             await Settle();
             await WaitFor(() => vm.Results.Where(r => r.HasIcon).Take(12).All(r => r.IconImage is not null), 20);
             Save(window, Path.Combine(outFolder, "01-search-icons.png"));
+            // What hovering a search result shows: the first item's tooltip and the first creature's card.
+            foreach (var (kind, file) in new[] { (EntityKind.Item, "01-search-hover-item.png"), (EntityKind.Npc, "01-search-hover-npc.png") })
+                if (vm.Results.FirstOrDefault(r => r.Kind == kind && r.HoverContent is not null) is { HoverContent: { } hover })
+                {
+                    if (hover is HoverCardVm { HasIcon: true } card) await WaitFor(() => card.HasIconImage, 8);
+                    SaveTooltip(window, hover, Path.Combine(outFolder, file));
+                }
             vm.SearchText = string.Empty;
 
             foreach (var (name, page) in pages)
