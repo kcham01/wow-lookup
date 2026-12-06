@@ -140,6 +140,20 @@ public sealed class PageViewModel : ObservableObject
             var markers = map.Markers.Where(m => m.Side is null || m.Side == faction).ToList();
             var anyRowHere = AllRows().Any(r => r.Row.Spot?.Map == map.Map);
             if (markers.Count > 0 || map.Spawns is { Count: > 0 } || anyRowHere) HeroMap = new HeroMapVm(this, map.Map, markers, map.Spawns, services.Maps);
+
+            // Rows for the creatures drawn on the map get a dot of their colour (the map's colours go in this order).
+            if (HeroMap is not null && map.Spawns is { Count: > 0 } drawn)
+            {
+                var swatches = new Dictionary<PageLink, Brush>();
+                var k = 0;
+                foreach (var sp in drawn.Where(sp => sp.Map == map.Map))
+                {
+                    var brush = MapColors.Spawns[k++ % MapColors.Spawns.Length];
+                    if (sp.Link is { } l) swatches.TryAdd(l, brush);
+                }
+                foreach (var row in MainSections.SelectMany(sec => sec.FilteredRows))
+                    if (row.Link is { } l && swatches.TryGetValue(l, out var brush)) row.Swatch = brush;
+            }
         }
 
         KindLabel = page.Kind switch
@@ -610,6 +624,10 @@ public sealed class RowVm : ObservableObject, IHoverSource
     /// <summary>The detail and the line under the name together ("9 ranks · 1–60 · Passive"), for rows with a line drawn on the right.</summary>
     public string DetailAndSub => string.Join(" · ", new[] { Detail, Sub }.Where(t => t.Length > 0));
     public bool HasDetailAndSub => DetailAndSub.Length > 0;
+
+    /// <summary>The colour of this creature's dots on the page's map, when it's drawn there.</summary>
+    public Brush? Swatch { get; set; }
+    public bool HasSwatch => Swatch is not null;
 
     /// <summary>Room is kept for a map pin when any row in the section has one, so the numbers line up.</summary>
     public bool ReserveSpot { get; set; }

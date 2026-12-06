@@ -337,6 +337,10 @@
                                     </Image.Clip>
                                 </Image>
                             </Border>
+                            <!-- the colour of this creature's dots on the map above -->
+                            <Ellipse Width="11" Height="11" Fill="{Binding Swatch}" Stroke="{StaticResource WindowBrush}" StrokeThickness="2"
+                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,0" IsHitTestVisible="False"
+                                     Visibility="{Binding HasSwatch, Converter={StaticResource ShowWhenTrue}}" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <!-- the name wraps when the column is narrow; the badge follows its last word -->
                                 <TextBlock FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap">
