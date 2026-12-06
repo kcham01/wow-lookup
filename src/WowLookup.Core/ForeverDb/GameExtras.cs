@@ -400,3 +400,45 @@ internal sealed class WorldDropData
         return data;
     }
 }
+
+/// <summary>
+/// Where each recipe turns yellow and grey in the trade skill window, from the Forever client's SkillLineAbility
+/// table (tools/build_skillups.py); green is halfway between, as in the game. Classic's Runecloth Bandage: yellow
+/// 260, green 290, grey 320, the same as Warcraft Wiki's recipe table.
+/// </summary>
+internal sealed class SkillUpData
+{
+    private const string ResourceName = "WowLookup.Core.SkillUps.tsv.gz";
+
+    private static readonly Lazy<SkillUpData> Shared = new(Load);
+
+    public static SkillUpData Instance => Shared.Value;
+
+    public Dictionary<int, (int Yellow, int Grey)> Recipes { get; } = new();
+
+    /// <summary>"yellow 260 · green 290 · grey 320", or null for a recipe the client doesn't color.</summary>
+    public static string? Text(int spell) =>
+        Instance.Recipes.TryGetValue(spell, out var s) && s.Grey > 0
+            ? s.Grey > s.Yellow
+                ? $"yellow {s.Yellow} · green {(s.Yellow + s.Grey) / 2} · grey {s.Grey}"
+                : $"grey at {s.Grey}"
+            : null;
+
+    private static SkillUpData Load()
+    {
+        var data = new SkillUpData();
+        using var stream = typeof(SkillUpData).Assembly.GetManifestResourceStream(ResourceName);
+        if (stream is null) return data;
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            var f = line.Split('\t');
+            if (f.Length == 3 && int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var spell)
+                && int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var yellow)
+                && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var grey))
+                data.Recipes[spell] = (yellow, grey);
+        }
+        return data;
+    }
+}

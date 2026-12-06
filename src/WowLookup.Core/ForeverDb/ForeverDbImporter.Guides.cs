@@ -235,12 +235,16 @@ public static partial class ForeverDbImporter
         page.ShowIcon = page.Icon is not null;
         page.Tags.Add(new PageTag { Text = $"{kind} profession", Tone = Tone.Accent });
 
-        var recipes = x.Recipes.Values.Where(rc => rc.Profession == name).OrderBy(rc => rc.Skill).ThenBy(rc => rc.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        // A recipe ForeverDB has no learning skill for (Forever's new ones) is placed by where it turns yellow, which
+        // is at or above the skill you learn it at, rather than at 0 among the first recipes.
+        int SkillOf(RecipeData rc) =>
+            rc.Skill > 0 ? rc.Skill : SkillUpData.Instance.Recipes.TryGetValue(rc.Spell, out var up) ? up.Yellow : 0;
+        var recipes = x.Recipes.Values.Where(rc => rc.Profession == name).OrderBy(SkillOf).ThenBy(rc => rc.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var newCount = recipes.Count(rc => rc.IsNew);
         if (newCount > 0) page.Tags.Add(new PageTag { Text = $"{newCount} new in Forever", Tone = Tone.New });
 
         page.Summary = recipes.Count > 0
-            ? Sentence($"{Plural(recipes.Count, "recipe")}, from skill {recipes.Min(rc => rc.Skill)} to {recipes.Max(rc => rc.Skill)}.")
+            ? Sentence($"{Plural(recipes.Count, "recipe")}, from skill {recipes.Where(rc => SkillOf(rc) > 0).Select(SkillOf).DefaultIfEmpty(0).Min()} to {recipes.Max(SkillOf)}.")
             : Sentence(kind == "Gathering" ? $"{name} gathers materials; it has no recipes of its own." : "No recipes recorded yet.");
 
         PageRow RecipeRow(RecipeData rc)
@@ -254,6 +258,8 @@ public static partial class ForeverDbImporter
             }
             if (StatusNote(rc.Status) is { } status) row.Sub = row.Sub is null ? status : $"{row.Sub} · {status}";
             if (rc.IsNew) row.Badge = "New";
+            row.Tag = SkillUpData.Text(rc.Spell);
+            if (rc.Skill <= 0 && row.Tag is not null) row.Sub = row.Sub is null ? "learning skill not known" : $"{row.Sub} · learning skill not known";
             return row;
         }
 
@@ -261,12 +267,12 @@ public static partial class ForeverDbImporter
         var byRank = new PageTab { Title = "Skill rank" };
         foreach (var (title, lo, hi) in new[] { ("Apprentice", 0, 74), ("Journeyman", 75, 149), ("Expert", 150, 224), ("Artisan", 225, 299), ("Master", 300, int.MaxValue) })
         {
-            var list = recipes.Where(rc => rc.Skill >= lo && rc.Skill <= hi).ToList();
+            var list = recipes.Where(rc => SkillOf(rc) >= lo && SkillOf(rc) <= hi).ToList();
             if (list.Count == 0) continue;
             var section = new PageSection
             {
                 Title = title,
-                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(rc => rc.Skill)}–{list.Max(rc => rc.Skill)}",
+                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(SkillOf)}–{list.Max(SkillOf)}",
                 Kind = SectionKind.Loot,
                 ShowFirst = 10,
             };
@@ -282,7 +288,7 @@ public static partial class ForeverDbImporter
             var section = new PageSection
             {
                 Title = group.Key,
-                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(rc => rc.Skill)}–{list.Max(rc => rc.Skill)}",
+                Aside = $"{Plural(list.Count, "recipe")} · skill {list.Min(SkillOf)}–{list.Max(SkillOf)}",
                 Kind = SectionKind.Loot,
                 ShowFirst = 10,
             };
