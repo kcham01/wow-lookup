@@ -839,7 +839,12 @@ public sealed class HoverCardVm : ObservableObject
         TitleBrush = ToneBrushes.For(page.TitleTone);
         Tags = string.Join(" · ", page.Tags.Select(t => t.Text).Take(3));
         Summary = string.Concat(page.Summary.Where(t => t.Side is null || t.Side == services.Faction).Select(t => t.Text));
-        Facts = page.Facts.Where(f => f.Side is null || f.Side == services.Faction).Take(4).Select(f => new FactVm(f)).ToList();
+        // Facts the tags don't already say ("Level 20", "Humanoid"), without the database ids.
+        var tags = page.Tags.Select(t => t.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Facts = page.Facts
+            .Where(f => f.Side is null || f.Side == services.Faction)
+            .Where(f => !f.Label.EndsWith(" ID", StringComparison.Ordinal) && !tags.Contains(f.Value) && !tags.Contains($"{f.Label} {f.Value}"))
+            .Take(4).Select(f => new FactVm(f)).ToList();
         if (page.Icon is { } icon) _ = LoadAsync(services.Icons, icon);
         IsPortrait = page.Icon?.StartsWith("creature-display-", StringComparison.Ordinal) == true;
         HasIcon = page.Icon is not null;

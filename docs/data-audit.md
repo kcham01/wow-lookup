@@ -195,3 +195,20 @@ Open:
 - **Meteor Shard's tooltip.** Our "Chance on hit" line says 90 Fire damage from Classic-marked data. Metaforge's Forever database says 42 (Classic 35). The tooltip already says those lines are Classic's; the number needs Forever's own item data.
 - **Head of Onyxia** has two versions (Horde 18422, Alliance 18423), and both show on her tab. The faction filter should hide the other side's.
 - **Some Forever-new Tirisfal "rares"** (Blightsculler, The Condemned One, Coldrasp, Decrepit Harvester) have 22–70 recorded spots. That's more like a patrol path or a common mob than a rare. Check them in game.
+
+## 2026-12-06 — Step 4: the built app, checked against outside sources
+
+- **Creature types.** The NPC pages now say what a creature is, from CMaNGOS's Classic `creature_template`
+  (`tools/build_portraits.py`). Darkhounds come out as *Demon*, which looks wrong at first (modern Warcraft Wiki
+  calls them Beast). WoWClassicDB lists Decrepit Darkhound (1547) and Ravenous Darkhound (1549) as Demon, and
+  Metaforge's WoW Forever creature list files Decrepit, Cursed Darkhound and Bayne under Demon too. So Classic's
+  Demon is right for Forever; the Beast type came later. Hogger (448): Humanoid, Elite. Onyxia (10184): Dragonkin.
+- **Same model, two bosses.** Rethilgore (3914) and Razorclaw the Butcher (3886) show the same portrait. That's
+  the data, not a mix-up: both use display 524 in Classic's `creature_template`.
+- **Missing portrait.** Commander Springvale (4278, display 3223) has no render on either portrait source, so his
+  tab shows his number instead. Nothing to fix in the data.
+- **Skill-up lines.** First Aid's lines run to 375 because Forever's new recipes go grey past 300 (Heavy
+  Runecloth Bandage: yellow 290, grey 350, from the Forever client's SkillLineAbility). Every section on a
+  profession page now shares one scale, so the bars line up between Apprentice and Artisan.
+- **Raid opening.** Onyxia's Lair still shows "Opens 9 December" and the Drakefire Amulet requirement, matching
+  Blizzard's raid overview (checked 6 Dec; three days to go).
