@@ -299,12 +299,14 @@
                                 </Image>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
-                                    <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
-                                        <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
-                                    </Border>
-                                </StackPanel>
+                                <!-- the name wraps when the column is narrow; the badge follows its last word -->
+                                <TextBlock FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap">
+                                    <Run Text="{Binding Text, Mode=OneWay}" /><InlineUIContainer BaselineAlignment="Center">
+                                        <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                            <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                        </Border>
+                                    </InlineUIContainer>
+                                </TextBlock>
                                 <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
                             </StackPanel>
@@ -357,12 +359,14 @@
                         </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap" />
-                            <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
-                                <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
-                            </Border>
-                        </StackPanel>
+                        <!-- the name wraps when the column is narrow; the badge follows its last word -->
+                        <TextBlock FontSize="14.5" Foreground="{Binding Foreground}" TextWrapping="Wrap">
+                            <Run Text="{Binding Text, Mode=OneWay}" /><InlineUIContainer BaselineAlignment="Center">
+                                <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
+                                    <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
+                                </Border>
+                            </InlineUIContainer>
+                        </TextBlock>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
                                    Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
                     </StackPanel>
@@ -703,14 +707,13 @@
 
         <!-- A class's spells: one row per spell, a dot for each rank on the 1–60 line -->
         <DataTemplate x:Key="LadderRow" DataType="{x:Type vm:RowVm}">
-            <Button Style="{StaticResource RowButton}" Padding="10,5" IsEnabled="{Binding IsLink}"
+            <Button Style="{StaticResource RowButton}" Padding="10,5" IsEnabled="{Binding IsLink}" HorizontalContentAlignment="Stretch"
                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     CommandParameter="{Binding Link}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="104" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="26" Height="26" CornerRadius="6" BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Center"
@@ -721,34 +724,32 @@
                                 </Image.Clip>
                             </Image>
                         </Border>
-                        <StackPanel VerticalAlignment="Center" MaxWidth="210">
+                        <StackPanel VerticalAlignment="Center" MaxWidth="160">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Text}" FontSize="14" TextTrimming="CharacterEllipsis" />
                                 <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
                                     <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource NewBrush}" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding Sub}" Style="{StaticResource QuietText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
-                                       Visibility="{Binding HasSub, Converter={StaticResource ShowWhenTrue}}" />
+                            <TextBlock Text="{Binding DetailAndSub}" Style="{StaticResource QuietText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasDetailAndSub, Converter={StaticResource ShowWhenTrue}}" />
                         </StackPanel>
                     </StackPanel>
                     <local:MarkLine Grid.Column="1" Kind="Ladder" Marks="{Binding Marks}" VerticalAlignment="Center" Margin="8,0" />
-                    <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource QuietText}" FontSize="12.5"
-                               VerticalAlignment="Center" TextAlignment="Right" />
                 </Grid>
             </Button>
         </DataTemplate>
 
         <!-- A recipe: what it makes, its skill-up colours on the profession's skill line, the skill to learn it -->
         <DataTemplate x:Key="SkillBarRow" DataType="{x:Type vm:RowVm}">
-            <Button Style="{StaticResource RowButton}" Padding="8,5" IsEnabled="{Binding IsLink}"
+            <Button Style="{StaticResource RowButton}" Padding="8,5" IsEnabled="{Binding IsLink}" HorizontalContentAlignment="Stretch"
                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     CommandParameter="{Binding Link}" local:ItemTip.Row="{Binding}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="220" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="44" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="32" Height="32" CornerRadius="7" BorderThickness="1.5" Margin="0,0,10,0" VerticalAlignment="Center"
@@ -764,7 +765,7 @@
                                 </Image>
                             </Grid>
                         </Border>
-                        <StackPanel VerticalAlignment="Center" MaxWidth="236">
+                        <StackPanel VerticalAlignment="Center" MaxWidth="176">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Text}" FontSize="14" Foreground="{Binding Foreground}" TextTrimming="CharacterEllipsis" />
                                 <Border Style="{StaticResource Badge}" Visibility="{Binding HasBadge, Converter={StaticResource ShowWhenTrue}}">
@@ -778,7 +779,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
                         <local:MarkLine Kind="SkillBars" Marks="{Binding Marks}" Max="{Binding MarkMax}"
                                         Visibility="{Binding HasMarks, Converter={StaticResource ShowWhenTrue}}" />
-                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11" Margin="6,0,0,0"
+                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource FaintTextBrush}" FontSize="11" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding HasTag, Converter={StaticResource ShowWhenTrue}}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" />
@@ -791,9 +792,8 @@
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
                 <Grid Margin="10,0,10,2">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="104" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Level" Style="{StaticResource LabelText}" FontSize="11" VerticalAlignment="Center" />
                     <local:MarkLine Grid.Column="1" Kind="Ladder" IsAxis="True" Margin="8,0" />
@@ -808,9 +808,9 @@
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
                 <Grid Margin="8,0,8,2">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="220" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="44" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Skill" Style="{StaticResource LabelText}" FontSize="11" VerticalAlignment="Center" />
                     <local:MarkLine Grid.Column="1" Kind="SkillBars" IsAxis="True" Max="{Binding MarkMax}" Margin="8,0" />
@@ -881,10 +881,10 @@
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SectionHeader}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="236" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False" Margin="0,0,14,0">
+                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False" Margin="0,0,12,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:TabVm}">
                                 <RadioButton Style="{StaticResource BossTab}" IsChecked="{Binding IsSelected, Mode=TwoWay}">

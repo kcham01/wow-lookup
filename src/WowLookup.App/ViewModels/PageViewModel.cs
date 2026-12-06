@@ -130,6 +130,10 @@ public sealed class PageViewModel : ObservableObject
         MainSections = page.Sections.Where(s => !s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
         SideSections = page.Sections.Where(s => s.Side).Select(s => new SectionVm(s, services)).Where(s => s.IsShown).ToList();
 
+        // A profession's recipes share one skill line: to 300, or 375 when any skill-up goes past 300.
+        var highest = MainSections.Select(s => s.HighestMark()).DefaultIfEmpty(0).Max();
+        if (highest > 0) foreach (var s in MainSections) s.SetMarkMax(highest > 300 ? 375 : 300);
+
         // The page's own map, with what this faction uses.
         if (page.Map is { } map)
         {
@@ -310,12 +314,6 @@ public sealed class SectionVm : ObservableObject
         FilteredRows = section.Rows.Where(services.Shows)
             .Select((r, i) => new RowVm(r, services, i == 0)).ToList();
         Rows = FilteredRows;
-        // Recipes share one skill line: to 300, or 375 when the section has skill-ups past 300.
-        if (section.Kind == SectionKind.SkillBars)
-        {
-            MarkMax = FilteredRows.Any(r => r.Marks.Count > 0 && r.Marks[^1] > 300) ? 375 : 300;
-            foreach (var r in FilteredRows) r.MarkMax = MarkMax;
-        }
         if (section.Kind == SectionKind.Progress)
         {
             for (var i = 0; i < Rows.Count; i++) Rows[i].IsLast = i == Rows.Count - 1;
@@ -353,8 +351,24 @@ public sealed class SectionVm : ObservableObject
     public int VisibleCount => Rows.Count;
     public IReadOnlyList<TabVm> Tabs { get; }
 
-    /// <summary>The top of the skill line a recipe section's bars are drawn on.</summary>
-    public int MarkMax { get; } = 60;
+    /// <summary>The top of the skill line a recipe section's bars are drawn on (the same for every section on a page).</summary>
+    public int MarkMax { get; private set; } = 60;
+
+    /// <summary>Draw this section's bars, and those of the sections in its tabs, on a line up to <paramref name="max"/>.</summary>
+    public void SetMarkMax(int max)
+    {
+        if (Kind == SectionKind.SkillBars)
+        {
+            MarkMax = max;
+            foreach (var r in FilteredRows) r.MarkMax = max;
+        }
+        foreach (var inner in Tabs.SelectMany(t => t.Sections)) inner.SetMarkMax(max);
+    }
+
+    /// <summary>The highest skill-up point in this section and its tabs.</summary>
+    public int HighestMark() => Math.Max(
+        Kind == SectionKind.SkillBars ? FilteredRows.Select(r => r.Marks.Count > 0 ? r.Marks[^1] : 0).DefaultIfEmpty(0).Max() : 0,
+        Tabs.SelectMany(t => t.Sections).Select(s => s.HighestMark()).DefaultIfEmpty(0).Max());
 
     private string MakeAside()
     {
@@ -575,6 +589,10 @@ public sealed class RowVm : ObservableObject
     public IReadOnlyList<int> Marks => Row.Marks ?? (IReadOnlyList<int>)Array.Empty<int>();
     public bool HasMarks => Marks.Count > 0;
 
+    /// <summary>The detail and the line under the name together ("9 ranks · 1–60 · Passive"), for rows with a line drawn on the right.</summary>
+    public string DetailAndSub => string.Join(" · ", new[] { Detail, Sub }.Where(t => t.Length > 0));
+    public bool HasDetailAndSub => DetailAndSub.Length > 0;
+
     /// <summary>The top of the line (set by the section).</summary>
     public int MarkMax { get; set; } = 60;
     public bool IsLast { get; set; }
@@ -603,7 +621,7 @@ public sealed class RowVm : ObservableObject
             .Select((s, i) => new MapKeyVm(s.Label, s.Detail?.Replace(" drop chance", string.Empty) ?? $"{s.Points.Count / 2} spawns", MapColors.Spawns[i % MapColors.Spawns.Length])
             {
                 Link = s.Link,
-                Level = s.Level ?? string.Empty,
+                Level = s.Level is { Length: > 0 } level ? "Level " + level : string.Empty,
                 Icon = s.Icon,
                 Icons = _services.Icons,
             })

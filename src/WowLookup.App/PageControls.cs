@@ -184,7 +184,7 @@ public sealed class MarkLine : FrameworkElement
     private double X(double value, double width) =>
         Pad + Math.Clamp((value - Min) / Math.Max(1.0, Top - Min), 0, 1) * Math.Max(0, width - 2 * Pad);
 
-    protected override Size MeasureOverride(Size available) => new(0, IsAxis ? 16 : 22);
+    protected override Size MeasureOverride(Size available) => new(Math.Min(80, double.IsInfinity(available.Width) ? 80 : available.Width), IsAxis ? 16 : 22);
 
     private static void OnMarksChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

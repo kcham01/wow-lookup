@@ -1000,7 +1000,10 @@ public static partial class ForeverDbImporter
             if (!c.X.SpawnPoints(EntityKind.Npc, npc).Keys.Any(maps.Contains)) continue;
             var row = c.Row(EntityKind.Npc, npc);
             if (c.X.Verified.Npcs.TryGetValue(npc, out var v) && v.MinLevel > 0)
+            {
                 row.Detail = v.MaxLevel > v.MinLevel ? $"{v.MinLevel}–{v.MaxLevel}" : $"{v.MinLevel}";
+                row.Sub = null;   // the level is on the right already
+            }
             section.Rows.Add(row);
         }
         if (section.Rows.Count > 0)
@@ -1739,7 +1742,10 @@ public static partial class ForeverDbImporter
                     && seen.All(s => s.Spot.Map != r.Id)) continue;
                 var row = c.Row(EntityKind.Npc, id);
                 if (x.Rares.TryGetValue(id, out var rare) && ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 1)) is > 0 and var lo)
+                {
                     row.Detail = LevelRange(lo, ForeverDbIndex.ParseInt(ForeverDbIndex.At(rare, 2)));
+                    row.Sub = null;   // the level is on the right already
+                }
                 section.Rows.Add(row);
             }
             page.Sections.Add(section);
